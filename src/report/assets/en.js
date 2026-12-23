@@ -32,9 +32,10 @@ const TEXT = (() => {
 
     // What the page says before any data: the elements with data-t (their
     // content), data-t-label (aria-label) and data-t-hint (placeholder).
+    // {tool} is the name of the program.
     pageHtml: {
       skip: 'Skip to the report',
-      brand: '<b>seo-crawler</b> report',
+      brand: '<b>{tool}</b> report',
       titlePrefix: 'Crawl report for ',
       navMap: 'Depth map',
       navFix: 'What to fix',
@@ -72,7 +73,7 @@ const TEXT = (() => {
       searchHint: 'Part of a URL or of a title',
       tablePages: 'Pages of the URL table',
     },
-    documentTitle: (host) => `${host}: seo-crawler report`,
+    documentTitle: (host, tool) => `${host}: ${tool} report`,
 
     // ---------------------------------------------------------- vocabulary
     severity: {
@@ -115,13 +116,13 @@ const TEXT = (() => {
     verdictWarnings: (n, total) => `No errors. ${n === 1 ? `1 of ${num(total)} URLs has a warning` : `${num(n)} of ${num(total)} URLs have warnings`} worth a look.`,
     verdictClean: (total) => `No errors and no warnings on ${urls(total)}.`,
     verdictEmpty: 'No URL was crawled.',
-    lede: (seed, s, broken, files, duration) => {
+    lede: (tool, seed, s, broken, files, duration) => {
       const parts = [`${count(s.html_pages, 'page')} (${num(s.indexable_pages)} of them indexable)`];
       if (files > 0) parts.push(count(files, 'image or other file', 'images and other files'));
       if (s.redirects) parts.push(count(s.redirects, 'redirect'));
       if (broken) parts.push(count(broken, 'broken URL'));
       if (s.blocked_by_robots) parts.push(`${num(s.blocked_by_robots)} blocked by robots.txt`);
-      return `Starting at ${seed}, seo-crawler followed every link and found ${urls(s.internal_urls)}: ${list(parts)}.`
+      return `Starting at ${seed}, ${tool} followed every link and found ${urls(s.internal_urls)}: ${list(parts)}.`
         + (s.external_urls_checked ? ` It also checked ${count(s.external_urls_checked, 'link')} to other sites.` : '')
         + ` The crawl took ${duration}.`;
     },

@@ -160,7 +160,7 @@ function prepare(m) {
 // ------------------------------------------------------------ masthead
 /** The words that do not depend on the crawl. */
 function renderWords() {
-  for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = TEXT.pageHtml[el.dataset.t];
+  for (const el of document.querySelectorAll('[data-t]')) el.innerHTML = TEXT.pageHtml[el.dataset.t].replace('{tool}', R.m.tool);
   for (const el of document.querySelectorAll('[data-t-label]')) el.setAttribute('aria-label', TEXT.pageLabels[el.dataset.tLabel]);
   for (const el of document.querySelectorAll('[data-t-hint]')) el.placeholder = TEXT.pageLabels[el.dataset.tHint];
 }
@@ -170,7 +170,7 @@ function renderMast() {
   const inside = R.pages.filter((p) => !p.x);
   const withErr = inside.filter((p) => p.err).length, withWarn = inside.filter((p) => p.warn).length;
   const total = inside.length;
-  document.title = TEXT.documentTitle(R.host);
+  document.title = TEXT.documentTitle(R.host, m.tool);
   $('#m-host').textContent = R.host;
   $('#n-host').textContent = R.host;
   $('#m-date').textContent = when(m.started);
@@ -185,7 +185,7 @@ function renderMast() {
 
   const broken = sm.client_errors + sm.server_errors + sm.failed_requests;
   const files = sm.internal_urls - sm.html_pages - sm.redirects - broken - sm.blocked_by_robots;
-  $('#m-lede').textContent = TEXT.lede(m.seed, sm, broken, files, TEXT.duration(m.duration));
+  $('#m-lede').textContent = TEXT.lede(m.tool, m.seed, sm, broken, files, TEXT.duration(m.duration));
 
   const partial = $('#m-partial');
   partial.hidden = !(m.truncated || m.interrupted);
@@ -875,8 +875,8 @@ function relayout() {
   if (before !== `${pitch}/${Math.max(1, Math.floor(w / pitch))}`) layoutMap();
 }
 
-renderWords();
 prepare(JSON.parse($('#report-data').textContent));
+renderWords();
 bind();
 renderMast();
 fitHost();

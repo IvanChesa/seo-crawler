@@ -5,6 +5,8 @@ use regex::Regex;
 use serde::Serialize;
 use url::Url;
 
+use crate::NAME;
+
 /// Token matched against `User-agent:` lines in robots.txt.
 pub const ROBOTS_AGENT: &str = "seo-crawler";
 
@@ -153,7 +155,7 @@ impl Settings {
     pub fn command(&self, seed: &Url) -> String {
         let default = Settings::new(&Config::new(seed.clone()));
         let mut command = format!(
-            "seo-crawler {}",
+            "{NAME} {}",
             quoted(crate::urls::normalize(seed.clone()).as_str())
         );
         let mut option = |name: &str, value: Option<String>| {

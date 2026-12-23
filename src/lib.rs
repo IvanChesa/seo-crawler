@@ -20,3 +20,6 @@ pub mod report;
 pub mod robots;
 pub mod sitemap;
 pub mod urls;
+
+/// The name of the program, as in `Cargo.toml`.
+pub const NAME: &str = env!("CARGO_PKG_NAME");

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Written by seo-crawler: https://github.com/IvanChesa/seo-crawler
+  Written by {{name}}: {{repository}}
 
   One file, no external resources: it opens offline, and the policy below
   keeps the browser from loading anything or running any other script.
@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{nonce}}'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
-<title>seo-crawler</title>
+<title>{{name}}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
@@ -124,7 +124,7 @@
 
 <footer class="foot">
   <div class="wrap">
-    <p><b>seo-crawler</b> <span id="f-version"></span> <span data-t="footTool"></span> <a href="https://github.com/IvanChesa/seo-crawler">github.com/IvanChesa/seo-crawler</a></p>
+    <p><b>{{name}}</b> <span id="f-version"></span> <span data-t="footTool"></span> <a href="{{repository}}">{{repository_short}}</a></p>
     <p data-t="footOffline"></p>
   </div>
 </footer>
