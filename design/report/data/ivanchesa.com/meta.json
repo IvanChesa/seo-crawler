@@ -1,0 +1,19 @@
+{
+  "note": "Real crawl of https://ivanchesa.com (the author's own site). Not part of crawl.json: the report needs the start time and the settings, which the program knows when it writes the report.",
+  "started": "2026-12-23T12:00:16+01:00",
+  "command": "seo-crawler https://ivanchesa.com --output report",
+  "settings": {
+    "concurrency": 5,
+    "delay_ms": 0,
+    "max_pages": 10000,
+    "max_depth": null,
+    "timeout_s": 20,
+    "user_agent": "seo-crawler/0.1.0 (+https://github.com/IvanChesa/seo-crawler)",
+    "respect_robots": true,
+    "use_sitemaps": true,
+    "check_external": false,
+    "include_subdomains": false,
+    "include": [],
+    "exclude": []
+  }
+}

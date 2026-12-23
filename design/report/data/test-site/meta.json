@@ -1,0 +1,19 @@
+{
+  "note": "Real crawl of the local test site in tools/test-site.mjs (a fictional shop with problems planted on purpose).",
+  "started": "2026-12-23T12:10:10+01:00",
+  "command": "seo-crawler http://localhost:4173/ --check-external --output report",
+  "settings": {
+    "concurrency": 5,
+    "delay_ms": 0,
+    "max_pages": 10000,
+    "max_depth": null,
+    "timeout_s": 20,
+    "user_agent": "seo-crawler/0.1.0 (+https://github.com/IvanChesa/seo-crawler)",
+    "respect_robots": true,
+    "use_sitemaps": true,
+    "check_external": true,
+    "include_subdomains": false,
+    "include": [],
+    "exclude": []
+  }
+}
