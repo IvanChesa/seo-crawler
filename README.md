@@ -38,16 +38,76 @@ WARNINGS
 
 ## Install
 
-You need [Rust](https://rustup.rs) 1.88 or newer.
+### Download it
+
+Each published version comes with executables on the
+[Releases page](https://github.com/IvanChesa/seo-crawler/releases). They need
+nothing else installed. If that page is still empty, no version has been
+published yet: use [`cargo install`](#with-cargo).
+
+| System | File |
+|--------|------|
+| Windows (x64) | `seo-crawler-windows-x64.zip` |
+| macOS, Apple silicon (M1 or later) | `seo-crawler-macos-arm64.tar.gz` |
+| macOS, Intel | `seo-crawler-macos-x64.tar.gz` |
+| Linux (x64) | `seo-crawler-linux-x64.tar.gz` |
+| Linux (arm64) | `seo-crawler-linux-arm64.tar.gz` |
+
+**Windows.** Download the zip and choose "Extract all". Open a terminal in the
+extracted folder (right-click, "Open in Terminal") and run:
+
+```powershell
+.\seo-crawler.exe https://example.com
+```
+
+The program is not signed, so Windows may show a warning the first time. To
+use it from any folder, add its folder to your `PATH`.
+
+**macOS and Linux.** In a terminal, with the file for your system:
 
 ```sh
-cargo install --git https://github.com/IvanChesa/seo-crawler
+curl -LO https://github.com/IvanChesa/seo-crawler/releases/latest/download/seo-crawler-macos-arm64.tar.gz
+tar -xzf seo-crawler-macos-arm64.tar.gz
+./seo-crawler-macos-arm64/seo-crawler https://example.com
+```
+
+To use it from any folder, move `seo-crawler` to one in your `PATH`, such as
+`/usr/local/bin`. The program is not signed by Apple: if you download it with
+a browser instead of `curl`, macOS blocks it until you run
+`xattr -d com.apple.quarantine` on the extracted `seo-crawler`.
+
+On Linux the program uses the system's root certificates. A desktop or a server
+has them; a minimal container may need the `ca-certificates` package.
+
+**Check the download** (optional). Each release has a `SHA256SUMS` file. Your
+file's sum must be the one listed there:
+
+```sh
+Get-FileHash seo-crawler-windows-x64.zip            # Windows (PowerShell)
+shasum -a 256 seo-crawler-macos-arm64.tar.gz        # macOS
+sha256sum seo-crawler-linux-x64.tar.gz              # Linux
+```
+
+### With cargo
+
+You need [Rust](https://rustup.rs) 1.88 or newer and, on macOS and Linux, a C
+compiler. This installs the current code of this repository:
+
+```sh
+cargo install --locked --git https://github.com/IvanChesa/seo-crawler
+```
+
+Once the [`seo-crawler` crate](https://crates.io/crates/seo-crawler) is on
+crates.io, this installs the latest published version:
+
+```sh
+cargo install --locked seo-crawler
 ```
 
 Or from a clone of this repository:
 
 ```sh
-cargo install --path .
+cargo install --locked --path .
 ```
 
 ## Use

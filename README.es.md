@@ -11,16 +11,77 @@ sitemap y no deberían, páginas que deberían estar y no están.
 
 ## Instalación
 
-Hace falta [Rust](https://rustup.rs) 1.88 o posterior.
+### Descargarlo
+
+Cada versión publicada lleva sus ejecutables en la
+[página de versiones](https://github.com/IvanChesa/seo-crawler/releases) (Releases).
+No hace falta instalar nada más. Si esa página todavía está vacía, es que aún no
+se ha publicado ninguna versión: usa [`cargo install`](#con-cargo).
+
+| Sistema | Archivo |
+|---------|---------|
+| Windows (x64) | `seo-crawler-windows-x64.zip` |
+| macOS con Apple Silicon (M1 o posterior) | `seo-crawler-macos-arm64.tar.gz` |
+| macOS con Intel | `seo-crawler-macos-x64.tar.gz` |
+| Linux (x64) | `seo-crawler-linux-x64.tar.gz` |
+| Linux (arm64) | `seo-crawler-linux-arm64.tar.gz` |
+
+**Windows.** Descarga el zip y elige «Extraer todo». Abre una terminal en la
+carpeta extraída (botón derecho, «Abrir en Terminal») y ejecuta:
+
+```powershell
+.\seo-crawler.exe https://example.com
+```
+
+El programa no está firmado, así que Windows puede mostrar un aviso la primera
+vez. Para usarlo desde cualquier carpeta, añade la suya al `PATH`.
+
+**macOS y Linux.** En una terminal, con el archivo de tu sistema:
 
 ```sh
-cargo install --git https://github.com/IvanChesa/seo-crawler
+curl -LO https://github.com/IvanChesa/seo-crawler/releases/latest/download/seo-crawler-macos-arm64.tar.gz
+tar -xzf seo-crawler-macos-arm64.tar.gz
+./seo-crawler-macos-arm64/seo-crawler https://example.com
+```
+
+Para usarlo desde cualquier carpeta, mueve `seo-crawler` a una que esté en el
+`PATH`, como `/usr/local/bin`. El programa no lleva la firma de Apple: si lo
+descargas con el navegador en vez de con `curl`, macOS lo bloquea hasta que
+ejecutes `xattr -d com.apple.quarantine` sobre el `seo-crawler` extraído.
+
+En Linux el programa usa los certificados raíz del sistema. Un escritorio o un
+servidor los tiene; en un contenedor mínimo puede hacer falta instalar el
+paquete `ca-certificates`.
+
+**Comprobar la descarga** (opcional). Cada versión lleva un archivo
+`SHA256SUMS`. La suma de tu archivo tiene que ser la que aparece ahí:
+
+```sh
+Get-FileHash seo-crawler-windows-x64.zip            # Windows (PowerShell)
+shasum -a 256 seo-crawler-macos-arm64.tar.gz        # macOS
+sha256sum seo-crawler-linux-x64.tar.gz              # Linux
+```
+
+### Con cargo
+
+Hace falta [Rust](https://rustup.rs) 1.88 o posterior y, en macOS y Linux, un
+compilador de C. Esto instala el código actual de este repositorio:
+
+```sh
+cargo install --locked --git https://github.com/IvanChesa/seo-crawler
+```
+
+Cuando el [paquete `seo-crawler`](https://crates.io/crates/seo-crawler) esté en
+crates.io, esto instala la última versión publicada:
+
+```sh
+cargo install --locked seo-crawler
 ```
 
 O desde una copia de este repositorio:
 
 ```sh
-cargo install --path .
+cargo install --locked --path .
 ```
 
 ## Uso
