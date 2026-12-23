@@ -59,17 +59,17 @@ jobs:
             index($0, heading) == 1 { found = 1; next }
             found && (/^## / || /^\[[^]]+\]: /) { exit }
             found { print }
-          ' CHANGELOG.md > notes.md
-          if ! grep -q '[^[:space:]]' notes.md; then
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
             echo "::error::CHANGELOG.md has no notes for $VERSION"
             exit 1
           fi
-          cat notes.md
+          cat "$RUNNER_TEMP/notes.md"
 
       - uses: actions/upload-artifact@v7
         with:
           name: release-notes
-          path: notes.md
+          path: ${{ runner.temp }}/notes.md
 
       - name: Build the crates.io package
         run: cargo package --locked
