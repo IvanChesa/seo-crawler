@@ -1,0 +1,58 @@
+name: Bug report
+description: It fails, or it reports something that is not true
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: You can write in English or Spanish. / Puedes escribir en inglés o en español.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: If a check is wrong, name the rule (for example `redirect-chain`).
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      description: The full command and what it printed. Remove anything private, such as the address of a client's site.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: A URL or a piece of HTML that shows it
+      description: Optional, but it is what helps most.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `seo-crawler --version` prints.
+      placeholder: seo-crawler 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows
+        - macOS (Apple silicon)
+        - macOS (Intel)
+        - Linux (x64)
+        - Linux (arm64)
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Downloaded from Releases
+        - cargo install
+        - Built from a clone
+    validations:
+      required: true

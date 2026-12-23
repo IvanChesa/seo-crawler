@@ -1,0 +1,214 @@
+name: Release
+
+# Pushing a tag such as v0.2.0 builds the executables and creates the
+# GitHub release. A pull request that touches how they are built does the
+# same work, except for the release: the files stay as artifacts of the run.
+# The steps for people are in docs/RELEASING.md.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - Cargo.toml
+      - Cargo.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  # A release that has started is left to finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check version and package
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: rustup toolchain install stable --profile minimal
+
+      - name: Read the version, and compare it with the tag
+        id: version
+        run: |
+          version=$(cargo metadata --no-deps --locked --format-version 1 | jq -r '.packages[0].version')
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml says $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Take the release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v heading="## [$VERSION]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && (/^## / || /^\[[^]]+\]: /) { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no notes for $VERSION"
+            exit 1
+          fi
+          cat notes.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: notes.md
+
+      - name: Build the crates.io package
+        run: cargo package --locked
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: check
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            # Without this the program needs the Visual C++ runtime, which
+            # a clean Windows does not have.
+            rustflags: -C target-feature=+crt-static
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - name: macos-x64
+            os: macos-26-intel
+            target: x86_64-apple-darwin
+          # musl: one static file that does not depend on the glibc version
+          # of the distribution.
+          - name: linux-x64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          - name: linux-arm64
+            os: ubuntu-26.04-arm
+            target: aarch64-unknown-linux-musl
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+      PACKAGE: seo-crawler-${{ matrix.name }}
+      BIN_DIR: target/${{ matrix.target }}/release
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+
+      - name: Install the musl C compiler
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Package (zip)
+        if: runner.os == 'Windows'
+        run: |
+          mkdir dist
+          7z a "dist/$PACKAGE.zip" "./$BIN_DIR/seo-crawler.exe" ./README.md ./LICENSE
+
+      - name: Package (tar.gz)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist "stage/$PACKAGE"
+          cp "$BIN_DIR/seo-crawler" README.md LICENSE "stage/$PACKAGE/"
+          tar -czf "dist/$PACKAGE.tar.gz" -C stage "$PACKAGE"
+
+      # Runs what was packaged, not what was built. The one-page crawl is
+      # there for HTTPS: the TLS library is not the same on every system,
+      # and the test suite only talks to a local server over HTTP.
+      - name: Try the packaged program
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          mkdir try
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            7z x -otry "dist/$PACKAGE.zip"
+            program=try/seo-crawler.exe
+          else
+            tar -xzf "dist/$PACKAGE.tar.gz" -C try --strip-components 1
+            program=try/seo-crawler
+          fi
+          ls -l try
+          test -f try/README.md
+          test -f try/LICENSE
+          [[ "$("$program" --version | tr -d '\r')" == "seo-crawler $VERSION" ]]
+          "$program" https://ivanchesa.com --max-pages 1 --no-sitemap --quiet | tee summary.txt
+          grep -Eq 'Failed requests +0' summary.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PACKAGE }}
+          path: dist/*
+          if-no-files-found: error
+
+  checksums:
+    name: Checksums
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: seo-crawler-*
+          path: dist
+          merge-multiple: true
+
+      - name: Compute SHA-256 sums
+        working-directory: dist
+        run: |
+          sha256sum seo-crawler-* > SHA256SUMS
+          cat SHA256SUMS
+          [[ $(wc -l < SHA256SUMS) -eq 5 ]]
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Create the GitHub release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [check, checksums]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: dist
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          options=()
+          # v1.0.0-rc.1 and the like never become "latest".
+          [[ "$GITHUB_REF_NAME" == *-* ]] && options+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            "${options[@]}"

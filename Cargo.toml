@@ -4,10 +4,13 @@ version = "0.1.0"
 edition = "2024"
 description = "A fast, polite SEO crawler for the command line: broken links, redirect chains, duplicate titles, sitemap and robots.txt checks."
 license = "MIT"
+repository = "https://github.com/IvanChesa/seo-crawler"
+homepage = "https://github.com/IvanChesa/seo-crawler"
 rust-version = "1.88"
 readme = "README.md"
 keywords = ["seo", "crawler", "audit", "spider", "cli"]
 categories = ["command-line-utilities", "web-programming"]
+exclude = ["/.github/", "/docs/", "/.gitattributes", "/.gitignore", "/CLAUDE.md", "/CONTRIBUTING.md"]
 
 [dependencies]
 anstream = "1.0.1"
