@@ -34,9 +34,15 @@ Estado a 23-12-2026:
   versión en GitHub, y publicar en crates.io. Los pasos están en
   `docs/RELEASING.md`.
 - **Bloque 1.1, maqueta aceptada por Iván** el 23-12-2026 (pull request
-  2). Se fusiona cuando lleve la tipografía incrustada y dos correcciones
-  menores. Después van el 1.2 (ya encargado), el 1.3 y el 1.4, en ese
-  orden.
+  2). Las dos correcciones de la revisión están hechas; se fusiona cuando
+  lleve la tipografía incrustada.
+- **Bloque 1.2, fusionado** (pull request 3): las 38 explicaciones en
+  inglés y `seo-crawler explain`.
+- **Arreglo encargado:** un bucle de redirecciones en el que no se entra
+  desde otra redirección no sale como `redirect-loop`. Es un error de la
+  0.1.0.
+- **Siguiente:** el 1.3, cuando estén fusionados la maqueta y ese arreglo
+  (los dos tocan lo mismo que él). Después, el 1.4.
 
 ## 3. El terreno
 
@@ -191,11 +197,13 @@ Objetivo: cubrir lo que un SEO técnico espera encontrar.
 - **3.2 Datos estructurados.** Leer JSON-LD, detectar tipos, propiedades
   obligatorias de los tipos habituales.
 - **3.3 Recursos y cabeceras.** CSS, scripts y fuentes rotos; peso de
-  imágenes; compresión y caché; HSTS.
+  imágenes; compresión y caché; HSTS. El canonical enviado en la cabecera
+  HTTP, que `missing-canonical` no ve hoy.
 - **3.4 Enlazado interno.** Texto de los enlaces, páginas con pocos
   enlaces entrantes, puntuación de enlace interno, paginación.
 - **3.5 Contenido.** Casi duplicados, contenido escaso, errores 404 que
-  responden 200.
+  responden 200. Que `missing-h1` tenga en cuenta el `alt` de una imagen
+  dentro del `<h1>`.
 - **3.6 URL y redirecciones.** Mayúsculas, parámetros, barras finales
   incoherentes, `meta refresh`.
 - **3.7 Modos de rastreo.** Lista de URL, solo sitemap, extracción a

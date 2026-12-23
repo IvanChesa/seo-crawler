@@ -44,7 +44,7 @@ Tres etapas, cada una en su módulo:
 
 - `crawler` anota lo que hay (`model::Page`, `model::Edge`). No juzga.
 - `checks` decide qué está mal. Una regla nueva es una fila en `RULES`,
-  su lógica y su prueba.
+  su lógica, su prueba y su explicación en `src/explanations/`.
 - `report` lo muestra y lo guarda.
 
 Son interfaz pública y no se cambian sin anotarlo: los códigos de regla
