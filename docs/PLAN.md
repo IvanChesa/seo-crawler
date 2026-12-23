@@ -33,14 +33,13 @@ Estado a 23-12-2026:
   Iván: la primera etiqueta (`v0.1.0`), que estrena el paso que crea la
   versión en GitHub, y publicar en crates.io. Los pasos están en
   `docs/RELEASING.md`.
-- **Bloque 1.1, maqueta aceptada por Iván** el 23-12-2026 (pull request
-  2). Las dos correcciones de la revisión están hechas; se fusiona cuando
-  lleve la tipografía incrustada.
+- **Bloque 1.1, fusionado** (pull request 2): la maqueta aceptada por
+  Iván, con la tipografía Barlow incrustada (90,7 KB por informe).
 - **Bloque 1.2, fusionado** (pull request 3): las 38 explicaciones en
   inglés y `seo-crawler explain`.
 - **Bucles de redirección, arreglado** (pull request 4): los que no tenían
   una redirección de entrada no salían como `redirect-loop`.
-- **Siguiente:** el 1.3, cuando esté fusionada la maqueta. Después, el 1.4.
+- **En marcha:** el 1.3. Después, el 1.4.
 
 ## 3. El terreno
 
@@ -165,7 +164,15 @@ cliente tal cual.
   - `design/` no debe entrar en el paquete de crates.io: añadirlo a
     `exclude` en `Cargo.toml`.
   - `http-page` salta en todas las páginas de una web en `localhost`.
-    Decidir si la regla se calla ahí.
+    Decidido: la regla se calla en `localhost`, `*.localhost`,
+    `127.0.0.0/8` y `::1`, donde no usar HTTPS es lo normal.
+  - Las fuentes viajan dentro del programa: su licencia (OFL) tiene que ir
+    en el paquete y en los archivos de cada versión, y el campo `license`
+    de `Cargo.toml` tiene que decirlo.
+  - Los textos de una web rastreada son datos ajenos: ninguno puede
+    ejecutar código ni romper el informe.
+  - El informe se entrega a clientes: el comando y los ajustes que muestra
+    no pueden llevar contraseñas ni rutas del equipo de quien lo genera.
 - **1.4 Español.** `--lang es`: explicaciones e informe en español.
 
 Hecho cuando: el informe de una web real con problemas se entiende sin
