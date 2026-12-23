@@ -1,0 +1,905 @@
+//! Turns the record of a crawl into a list of issues.
+
+use std::collections::{HashMap, HashSet};
+
+use serde::Serialize;
+
+use crate::model::{CrawlResult, Edge, LinkKind, Page};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Severity {
+    /// Broken for users or search engines. Fix first.
+    Error,
+    /// Probably hurting; worth a look.
+    Warning,
+    /// Good to know. Often intentional.
+    Notice,
+}
+
+impl Severity {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+            Severity::Notice => "notice",
+        }
+    }
+}
+
+pub struct Rule {
+    pub code: &'static str,
+    pub severity: Severity,
+    pub title: &'static str,
+}
+
+const fn rule(code: &'static str, severity: Severity, title: &'static str) -> Rule {
+    Rule {
+        code,
+        severity,
+        title,
+    }
+}
+
+/// Every check seo-crawler knows, in the order they are reported.
+pub const RULES: &[Rule] = &[
+    rule(
+        "broken-page",
+        Severity::Error,
+        "Internal URL answers with a 4xx or 5xx error",
+    ),
+    rule(
+        "fetch-error",
+        Severity::Error,
+        "Internal URL could not be fetched",
+    ),
+    rule("redirect-loop", Severity::Error, "Redirect that never ends"),
+    rule("missing-title", Severity::Error, "Page without a <title>"),
+    rule(
+        "canonical-broken",
+        Severity::Error,
+        "Canonical points to a URL that is not a 200 page",
+    ),
+    rule(
+        "noindex-in-sitemap",
+        Severity::Error,
+        "Sitemap lists a noindex page",
+    ),
+    rule(
+        "sitemap-non-200",
+        Severity::Error,
+        "Sitemap lists a URL that does not answer 200",
+    ),
+    rule(
+        "mixed-content",
+        Severity::Error,
+        "HTTPS page loads resources over HTTP",
+    ),
+    rule(
+        "redirect-chain",
+        Severity::Warning,
+        "Redirect chain (two or more hops)",
+    ),
+    rule(
+        "internal-redirect-link",
+        Severity::Warning,
+        "Internal links point to a URL that redirects",
+    ),
+    rule(
+        "broken-external-link",
+        Severity::Warning,
+        "External link target answers with an error",
+    ),
+    rule(
+        "duplicate-title",
+        Severity::Warning,
+        "Same <title> on several indexable pages",
+    ),
+    rule(
+        "duplicate-description",
+        Severity::Warning,
+        "Same meta description on several indexable pages",
+    ),
+    rule(
+        "duplicate-content",
+        Severity::Warning,
+        "Identical text on several indexable pages",
+    ),
+    rule(
+        "multiple-titles",
+        Severity::Warning,
+        "More than one <title>",
+    ),
+    rule(
+        "multiple-descriptions",
+        Severity::Warning,
+        "More than one meta description",
+    ),
+    rule(
+        "multiple-canonicals",
+        Severity::Warning,
+        "More than one canonical",
+    ),
+    rule(
+        "missing-description",
+        Severity::Warning,
+        "Page without a meta description",
+    ),
+    rule("missing-h1", Severity::Warning, "Page without an <h1>"),
+    rule(
+        "orphan-page",
+        Severity::Warning,
+        "In the sitemap, but no page links to it",
+    ),
+    rule(
+        "http-page",
+        Severity::Warning,
+        "Page served over plain HTTP",
+    ),
+    rule(
+        "image-missing-alt",
+        Severity::Warning,
+        "Images without an alt attribute",
+    ),
+    rule(
+        "missing-lang",
+        Severity::Warning,
+        "No lang attribute on <html>",
+    ),
+    rule(
+        "missing-viewport",
+        Severity::Warning,
+        "No viewport meta tag (not mobile-friendly)",
+    ),
+    rule(
+        "title-too-long",
+        Severity::Notice,
+        "Title longer than 60 characters",
+    ),
+    rule(
+        "title-too-short",
+        Severity::Notice,
+        "Title shorter than 20 characters",
+    ),
+    rule(
+        "description-too-long",
+        Severity::Notice,
+        "Meta description longer than 160 characters",
+    ),
+    rule(
+        "description-too-short",
+        Severity::Notice,
+        "Meta description shorter than 70 characters",
+    ),
+    rule("multiple-h1", Severity::Notice, "More than one <h1>"),
+    rule(
+        "missing-canonical",
+        Severity::Notice,
+        "Page without a canonical",
+    ),
+    rule(
+        "canonicalised",
+        Severity::Notice,
+        "Canonical points to a different URL",
+    ),
+    rule("noindex", Severity::Notice, "Page is noindex"),
+    rule(
+        "blocked-by-robots",
+        Severity::Notice,
+        "Linked internally but blocked by robots.txt",
+    ),
+    rule(
+        "not-in-sitemap",
+        Severity::Notice,
+        "Indexable page missing from the sitemap",
+    ),
+    rule(
+        "slow-response",
+        Severity::Notice,
+        "Server took more than 2 seconds to answer",
+    ),
+    rule(
+        "deep-page",
+        Severity::Notice,
+        "More than 4 clicks away from the start page",
+    ),
+    rule("no-sitemap", Severity::Notice, "No XML sitemap found"),
+    rule("no-robots-txt", Severity::Notice, "No robots.txt found"),
+];
+
+pub const TITLE_MAX: usize = 60;
+pub const TITLE_MIN: usize = 20;
+pub const DESCRIPTION_MAX: usize = 160;
+pub const DESCRIPTION_MIN: usize = 70;
+pub const SLOW_MS: u64 = 2000;
+pub const DEEP_CLICKS: u32 = 4;
+
+pub fn rule_for(code: &str) -> Option<&'static Rule> {
+    RULES.iter().find(|rule| rule.code == code)
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Issue {
+    pub severity: Severity,
+    pub code: &'static str,
+    pub url: String,
+    pub detail: String,
+}
+
+#[derive(Default)]
+struct Issues(Vec<Issue>);
+
+impl Issues {
+    fn add(&mut self, code: &'static str, url: &str, detail: impl Into<String>) {
+        let rule = rule_for(code).unwrap_or_else(|| panic!("unknown rule {code}"));
+        self.0.push(Issue {
+            severity: rule.severity,
+            code: rule.code,
+            url: url.to_string(),
+            detail: detail.into(),
+        });
+    }
+}
+
+fn plural(n: usize, word: &str) -> String {
+    if n == 1 {
+        format!("1 {word}")
+    } else {
+        format!("{n} {word}s")
+    }
+}
+
+/// "linked from 3 pages, e.g. https://…" (empty when nothing links to it).
+fn linked_from(sources: &[&Edge]) -> String {
+    let distinct: HashSet<&str> = sources.iter().map(|e| e.from.as_str()).collect();
+    match sources.first() {
+        None => String::new(),
+        Some(first) => format!(
+            "linked from {}, e.g. {}",
+            plural(distinct.len(), "page"),
+            first.from
+        ),
+    }
+}
+
+fn join_detail(parts: &[&str]) -> String {
+    parts
+        .iter()
+        .filter(|p| !p.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+fn status_text(page: &Page) -> String {
+    match (page.status, &page.error) {
+        (Some(status), _) => status.to_string(),
+        (None, Some(error)) => error.clone(),
+        (None, None) if page.blocked_by_robots => "blocked by robots.txt".into(),
+        (None, None) => "not fetched".into(),
+    }
+}
+
+/// Flag every group of two or more indexable pages sharing `key`.
+fn duplicates<'a>(
+    issues: &mut Issues,
+    code: &'static str,
+    pages: &[&'a Page],
+    key: impl Fn(&'a Page) -> Option<String>,
+) {
+    let mut groups: HashMap<String, Vec<&Page>> = HashMap::new();
+    for &page in pages {
+        if let Some(key) = key(page) {
+            groups.entry(key).or_default().push(page);
+        }
+    }
+    for group in groups.values().filter(|g| g.len() > 1) {
+        for page in group {
+            let other = group
+                .iter()
+                .find(|other| other.url != page.url)
+                .map(|other| other.url.as_str())
+                .unwrap_or_default();
+            issues.add(
+                code,
+                &page.url,
+                format!(
+                    "shared with {}, e.g. {other}",
+                    plural(group.len() - 1, "other page")
+                ),
+            );
+        }
+    }
+}
+
+pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
+    let mut issues = Issues::default();
+    let by_url: HashMap<&str, &Page> = crawl.pages.iter().map(|p| (p.url.as_str(), p)).collect();
+
+    // Links pointing at each URL, self-links aside.
+    let mut inlinks: HashMap<&str, Vec<&Edge>> = HashMap::new();
+    for edge in crawl.edges.iter().filter(|e| e.from != e.to) {
+        inlinks.entry(&edge.to).or_default().push(edge);
+    }
+    let no_links: Vec<&Edge> = Vec::new();
+
+    let has_sitemap = crawl.sitemaps.iter().any(|s| s.status == Some(200));
+    let redirect_targets: HashSet<&str> = crawl
+        .pages
+        .iter()
+        .filter(|p| p.is_redirect())
+        .filter_map(|p| p.redirect_to.as_deref())
+        .collect();
+
+    let mut indexable: Vec<&Page> = Vec::new();
+
+    for page in &crawl.pages {
+        let url = page.url.as_str();
+        let sources = inlinks.get(url).unwrap_or(&no_links);
+
+        if !page.internal {
+            if page.is_broken() {
+                issues.add(
+                    "broken-external-link",
+                    url,
+                    join_detail(&[&status_text(page), &linked_from(sources)]),
+                );
+            }
+            continue;
+        }
+
+        if page.blocked_by_robots {
+            if !sources.is_empty() {
+                issues.add("blocked-by-robots", url, linked_from(sources));
+            }
+            continue;
+        }
+
+        if page.status.is_none() {
+            issues.add(
+                "fetch-error",
+                url,
+                join_detail(&[&status_text(page), &linked_from(sources)]),
+            );
+            if page.in_sitemap {
+                issues.add("sitemap-non-200", url, status_text(page));
+            }
+            continue;
+        }
+
+        if page.is_broken() {
+            issues.add(
+                "broken-page",
+                url,
+                join_detail(&[&status_text(page), &linked_from(sources)]),
+            );
+            if page.in_sitemap {
+                issues.add("sitemap-non-200", url, status_text(page));
+            }
+            continue;
+        }
+
+        if page.is_redirect() {
+            let target = page.redirect_to.as_deref().unwrap_or_default();
+            if page.in_sitemap {
+                issues.add(
+                    "sitemap-non-200",
+                    url,
+                    format!("{} to {target}", status_text(page)),
+                );
+            }
+            let anchors: Vec<&Edge> = sources
+                .iter()
+                .copied()
+                .filter(|e| e.kind == LinkKind::Anchor)
+                .collect();
+            if !anchors.is_empty() {
+                issues.add(
+                    "internal-redirect-link",
+                    url,
+                    format!(
+                        "{} to {target}; {}",
+                        status_text(page),
+                        linked_from(&anchors)
+                    ),
+                );
+            }
+            // Report each chain once, from its first URL.
+            if !redirect_targets.contains(url) {
+                let mut chain = vec![url];
+                let mut current = page;
+                let mut looped = false;
+                while let Some(next) = current.redirect_to.as_deref() {
+                    if chain.contains(&next) {
+                        chain.push(next);
+                        looped = true;
+                        break;
+                    }
+                    chain.push(next);
+                    match by_url.get(next) {
+                        Some(&next_page) if next_page.is_redirect() => current = next_page,
+                        _ => break,
+                    }
+                }
+                let hops = chain.len() - 1;
+                if looped {
+                    issues.add("redirect-loop", url, chain.join(" -> "));
+                } else if hops >= 2 {
+                    issues.add(
+                        "redirect-chain",
+                        url,
+                        format!("{hops} hops: {}", chain.join(" -> ")),
+                    );
+                }
+            }
+            continue;
+        }
+
+        if page.in_sitemap && page.status != Some(200) {
+            issues.add("sitemap-non-200", url, status_text(page));
+        }
+
+        let Some(html) = page.html.as_ref().filter(|_| page.status == Some(200)) else {
+            continue;
+        };
+
+        if url.starts_with("http://") {
+            issues.add("http-page", url, "");
+        }
+
+        match &html.title {
+            None => issues.add("missing-title", url, ""),
+            Some(title) => {
+                let len = title.chars().count();
+                if len > TITLE_MAX {
+                    issues.add("title-too-long", url, format!("{len} characters: {title}"));
+                } else if len < TITLE_MIN {
+                    issues.add("title-too-short", url, format!("{len} characters: {title}"));
+                }
+            }
+        }
+        if html.title_count > 1 {
+            issues.add(
+                "multiple-titles",
+                url,
+                format!("{} <title> tags", html.title_count),
+            );
+        }
+
+        match &html.description {
+            None => issues.add("missing-description", url, ""),
+            Some(description) => {
+                let len = description.chars().count();
+                if len > DESCRIPTION_MAX {
+                    issues.add("description-too-long", url, format!("{len} characters"));
+                } else if len < DESCRIPTION_MIN {
+                    issues.add("description-too-short", url, format!("{len} characters"));
+                }
+            }
+        }
+        if html.description_count > 1 {
+            issues.add(
+                "multiple-descriptions",
+                url,
+                format!("{} meta descriptions", html.description_count),
+            );
+        }
+
+        match html.h1.len() {
+            0 => issues.add("missing-h1", url, ""),
+            1 => {}
+            n => issues.add("multiple-h1", url, format!("{n} <h1> tags")),
+        }
+
+        match &html.canonical {
+            None => issues.add("missing-canonical", url, ""),
+            Some(canonical) if canonical != url => {
+                issues.add("canonicalised", url, format!("canonical is {canonical}"));
+                if let Some(target) = by_url.get(canonical.as_str())
+                    && target.status != Some(200)
+                {
+                    issues.add(
+                        "canonical-broken",
+                        url,
+                        format!("canonical {canonical} answers {}", status_text(target)),
+                    );
+                }
+            }
+            Some(_) => {}
+        }
+        if html.canonical_count > 1 {
+            issues.add(
+                "multiple-canonicals",
+                url,
+                format!("{} canonical tags", html.canonical_count),
+            );
+        }
+
+        if page.noindex() {
+            issues.add("noindex", url, "");
+            if page.in_sitemap {
+                issues.add("noindex-in-sitemap", url, "");
+            }
+        }
+
+        if html.images_missing_alt > 0 {
+            issues.add(
+                "image-missing-alt",
+                url,
+                format!(
+                    "{} of {}",
+                    html.images_missing_alt,
+                    plural(html.image_count, "image")
+                ),
+            );
+        }
+        if html.mixed_content > 0 {
+            issues.add(
+                "mixed-content",
+                url,
+                plural(html.mixed_content, "http:// resource"),
+            );
+        }
+        if html.lang.is_none() {
+            issues.add("missing-lang", url, "");
+        }
+        if !html.has_viewport {
+            issues.add("missing-viewport", url, "");
+        }
+        if let Some(ms) = page.response_ms.filter(|ms| *ms > SLOW_MS) {
+            issues.add("slow-response", url, format!("{ms} ms"));
+        }
+        match page.depth {
+            Some(depth) if depth > DEEP_CLICKS => {
+                issues.add(
+                    "deep-page",
+                    url,
+                    format!("{depth} clicks from the start page"),
+                );
+            }
+            None if page.in_sitemap && !redirect_targets.contains(url) => {
+                issues.add("orphan-page", url, "");
+            }
+            _ => {}
+        }
+
+        if page.indexability().0 {
+            if has_sitemap && !page.in_sitemap {
+                issues.add("not-in-sitemap", url, "");
+            }
+            indexable.push(page);
+        }
+    }
+
+    duplicates(&mut issues, "duplicate-title", &indexable, |p| {
+        p.html.as_ref()?.title.as_ref().map(|t| t.to_lowercase())
+    });
+    duplicates(&mut issues, "duplicate-description", &indexable, |p| {
+        p.html
+            .as_ref()?
+            .description
+            .as_ref()
+            .map(|d| d.to_lowercase())
+    });
+    duplicates(&mut issues, "duplicate-content", &indexable, |p| {
+        let html = p.html.as_ref()?;
+        (html.word_count > 0).then(|| html.content_hash.clone())
+    });
+
+    if let Some(robots) = &crawl.robots
+        && matches!(robots.status, Some(400..=499))
+    {
+        issues.add("no-robots-txt", &robots.url, status_text_for(robots.status));
+    }
+    if !crawl.sitemaps.is_empty() && !has_sitemap {
+        let tried: Vec<&str> = crawl.sitemaps.iter().map(|s| s.url.as_str()).collect();
+        issues.add(
+            "no-sitemap",
+            &crawl.seed,
+            format!("tried {}", tried.join(", ")),
+        );
+    }
+
+    // Stable, readable order: by rule, then by URL.
+    let order: HashMap<&str, usize> = RULES.iter().enumerate().map(|(i, r)| (r.code, i)).collect();
+    issues
+        .0
+        .sort_by(|a, b| (order[a.code], &a.url).cmp(&(order[b.code], &b.url)));
+    issues.0
+}
+
+fn status_text_for(status: Option<u16>) -> String {
+    status.map(|s| s.to_string()).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+    use crate::model::{HtmlData, SitemapFile};
+
+    fn good(url: &str) -> Page {
+        Page {
+            url: url.into(),
+            internal: true,
+            depth: Some(1),
+            status: Some(200),
+            content_type: Some("text/html".into()),
+            response_ms: Some(120),
+            in_sitemap: true,
+            html: Some(HtmlData {
+                title: Some(format!("A perfectly reasonable title for {url}")),
+                title_count: 1,
+                description: Some(format!(
+                    "A description that is long enough to pass the minimum length check, written for {url}."
+                )),
+                description_count: 1,
+                canonical: Some(url.into()),
+                canonical_count: 1,
+                h1: vec!["Heading".into()],
+                lang: Some("en".into()),
+                has_viewport: true,
+                word_count: 300,
+                content_hash: url.into(),
+                ..HtmlData::default()
+            }),
+            ..Page::default()
+        }
+    }
+
+    fn status(url: &str, status: u16) -> Page {
+        Page {
+            url: url.into(),
+            internal: true,
+            depth: Some(1),
+            status: Some(status),
+            ..Page::default()
+        }
+    }
+
+    fn redirect(url: &str, to: &str) -> Page {
+        Page {
+            redirect_to: Some(to.into()),
+            ..status(url, 301)
+        }
+    }
+
+    fn link(from: &str, to: &str) -> Edge {
+        Edge {
+            from: from.into(),
+            to: to.into(),
+            kind: LinkKind::Anchor,
+            text: "x".into(),
+            nofollow: false,
+            internal: true,
+        }
+    }
+
+    fn crawl(pages: Vec<Page>, edges: Vec<Edge>) -> CrawlResult {
+        CrawlResult {
+            seed: "https://a.com/".into(),
+            pages,
+            edges,
+            robots: None,
+            sitemaps: vec![SitemapFile {
+                url: "https://a.com/sitemap.xml".into(),
+                status: Some(200),
+                is_index: false,
+                entries: 1,
+                error: None,
+            }],
+            sitemap_urls: 1,
+            duration: Duration::ZERO,
+            truncated: false,
+            interrupted: false,
+        }
+    }
+
+    fn codes(issues: &[Issue], url: &str) -> Vec<&'static str> {
+        issues
+            .iter()
+            .filter(|i| i.url == url)
+            .map(|i| i.code)
+            .collect()
+    }
+
+    #[test]
+    fn rule_codes_are_unique() {
+        let mut seen = HashSet::new();
+        for rule in RULES {
+            assert!(seen.insert(rule.code), "duplicate rule {}", rule.code);
+        }
+    }
+
+    #[test]
+    fn a_healthy_page_raises_nothing() {
+        let issues = analyze(&crawl(vec![good("https://a.com/")], vec![]));
+        assert!(issues.is_empty(), "{issues:?}");
+    }
+
+    #[test]
+    fn broken_page_names_its_source() {
+        let issues = analyze(&crawl(
+            vec![good("https://a.com/"), status("https://a.com/gone", 404)],
+            vec![link("https://a.com/", "https://a.com/gone")],
+        ));
+        let issue = issues.iter().find(|i| i.code == "broken-page").unwrap();
+        assert_eq!(issue.url, "https://a.com/gone");
+        assert_eq!(issue.detail, "404; linked from 1 page, e.g. https://a.com/");
+        assert_eq!(issue.severity, Severity::Error);
+    }
+
+    #[test]
+    fn on_page_problems() {
+        let mut page = good("https://a.com/");
+        {
+            let html = page.html.as_mut().unwrap();
+            html.title = None;
+            html.title_count = 0;
+            html.description = Some("Too short.".into());
+            html.h1.clear();
+            html.canonical = None;
+            html.lang = None;
+            html.has_viewport = false;
+            html.image_count = 4;
+            html.images_missing_alt = 3;
+            html.mixed_content = 1;
+        }
+        page.response_ms = Some(3500);
+        page.depth = Some(6);
+        let issues = analyze(&crawl(vec![page], vec![]));
+        let mut found = codes(&issues, "https://a.com/");
+        found.sort_unstable();
+        assert_eq!(
+            found,
+            vec![
+                "deep-page",
+                "description-too-short",
+                "image-missing-alt",
+                "missing-canonical",
+                "missing-h1",
+                "missing-lang",
+                "missing-title",
+                "missing-viewport",
+                "mixed-content",
+                "slow-response",
+            ]
+        );
+    }
+
+    #[test]
+    fn duplicates_only_count_indexable_pages() {
+        let mut a = good("https://a.com/a");
+        let mut b = good("https://a.com/b");
+        let mut c = good("https://a.com/c");
+        for page in [&mut a, &mut b, &mut c] {
+            page.html.as_mut().unwrap().title = Some("The very same title on every page".into());
+        }
+        c.html.as_mut().unwrap().meta_robots = Some("noindex".into());
+        let issues = analyze(&crawl(vec![a, b, c], vec![]));
+        assert_eq!(codes(&issues, "https://a.com/a"), vec!["duplicate-title"]);
+        assert_eq!(codes(&issues, "https://a.com/b"), vec!["duplicate-title"]);
+        assert_eq!(
+            codes(&issues, "https://a.com/c"),
+            vec!["noindex-in-sitemap", "noindex"]
+        );
+    }
+
+    #[test]
+    fn redirect_chain_is_reported_once_from_its_start() {
+        let mut target = good("https://a.com/new");
+        target.depth = Some(1);
+        let mut first = redirect("https://a.com/old", "https://a.com/mid");
+        first.in_sitemap = true;
+        let issues = analyze(&crawl(
+            vec![
+                good("https://a.com/"),
+                first,
+                redirect("https://a.com/mid", "https://a.com/new"),
+                target,
+            ],
+            vec![link("https://a.com/", "https://a.com/old")],
+        ));
+        let chains: Vec<_> = issues
+            .iter()
+            .filter(|i| i.code == "redirect-chain")
+            .collect();
+        assert_eq!(chains.len(), 1);
+        assert_eq!(
+            chains[0].detail,
+            "2 hops: https://a.com/old -> https://a.com/mid -> https://a.com/new"
+        );
+        assert_eq!(
+            codes(&issues, "https://a.com/old"),
+            vec![
+                "sitemap-non-200",
+                "redirect-chain",
+                "internal-redirect-link"
+            ]
+        );
+        assert!(codes(&issues, "https://a.com/mid").is_empty());
+    }
+
+    #[test]
+    fn redirect_loop() {
+        let issues = analyze(&crawl(
+            vec![
+                redirect("https://a.com/x", "https://a.com/y"),
+                redirect("https://a.com/y", "https://a.com/x"),
+            ],
+            vec![],
+        ));
+        // Both URLs are targets of each other, so neither starts the chain:
+        // a pure loop with no entry point is caught through whoever links in.
+        assert!(issues.iter().all(|i| i.code != "redirect-chain"));
+
+        let issues = analyze(&crawl(
+            vec![
+                redirect("https://a.com/in", "https://a.com/x"),
+                redirect("https://a.com/x", "https://a.com/y"),
+                redirect("https://a.com/y", "https://a.com/x"),
+            ],
+            vec![],
+        ));
+        assert_eq!(codes(&issues, "https://a.com/in"), vec!["redirect-loop"]);
+    }
+
+    #[test]
+    fn sitemap_and_orphans() {
+        let mut orphan = good("https://a.com/orphan");
+        orphan.depth = None;
+        let mut unlisted = good("https://a.com/unlisted");
+        unlisted.in_sitemap = false;
+        let mut canonicalised = good("https://a.com/dup");
+        canonicalised.html.as_mut().unwrap().canonical = Some("https://a.com/gone".into());
+        let mut gone = status("https://a.com/gone", 410);
+        gone.in_sitemap = true;
+
+        let issues = analyze(&crawl(vec![orphan, unlisted, canonicalised, gone], vec![]));
+        assert_eq!(codes(&issues, "https://a.com/orphan"), vec!["orphan-page"]);
+        assert_eq!(
+            codes(&issues, "https://a.com/unlisted"),
+            vec!["not-in-sitemap"]
+        );
+        assert_eq!(
+            codes(&issues, "https://a.com/dup"),
+            vec!["canonical-broken", "canonicalised"]
+        );
+        assert_eq!(
+            codes(&issues, "https://a.com/gone"),
+            vec!["broken-page", "sitemap-non-200"]
+        );
+    }
+
+    #[test]
+    fn external_and_blocked() {
+        let mut external = status("https://other.com/x", 404);
+        external.internal = false;
+        let mut blocked = Page {
+            url: "https://a.com/private".into(),
+            internal: true,
+            blocked_by_robots: true,
+            ..Page::default()
+        };
+        blocked.depth = Some(1);
+        let issues = analyze(&crawl(
+            vec![good("https://a.com/"), external, blocked],
+            vec![
+                Edge {
+                    internal: false,
+                    ..link("https://a.com/", "https://other.com/x")
+                },
+                link("https://a.com/", "https://a.com/private"),
+            ],
+        ));
+        assert_eq!(
+            codes(&issues, "https://other.com/x"),
+            vec!["broken-external-link"]
+        );
+        assert_eq!(
+            codes(&issues, "https://a.com/private"),
+            vec!["blocked-by-robots"]
+        );
+    }
+}
