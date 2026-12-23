@@ -33,8 +33,10 @@ Estado a 23-12-2026:
   Iván: la primera etiqueta (`v0.1.0`), que estrena el paso que crea la
   versión en GitHub, y publicar en crates.io. Los pasos están en
   `docs/RELEASING.md`.
-- **Bloque 1.1, maqueta entregada** (pull request 2, sin fusionar). Falta
-  que Iván la acepte o pida cambios. Hasta entonces no se encarga el 1.3.
+- **Bloque 1.1, maqueta aceptada por Iván** el 23-12-2026 (pull request
+  2). Se fusiona cuando lleve la tipografía incrustada y dos correcciones
+  menores. Después van el 1.2 (ya encargado), el 1.3 y el 1.4, en ese
+  orden.
 
 ## 3. El terreno
 
@@ -135,7 +137,10 @@ cliente tal cual.
   como libro de ruta de rally, con el mapa de profundidad como pieza
   central. Su `README.md` recoge las decisiones, la revisión de
   accesibilidad y qué parte de `mockup.html` es informe y cuál es ayuda
-  para revisarlo. Pendiente de que Iván elija.
+  para revisarlo. Aceptado por Iván el 23-12-2026, con estas decisiones:
+  la tipografía se incrusta (familia de licencia abierta, elegida en la
+  maqueta), el mapa conserva su segunda lectura («qué hay que arreglar») y
+  las páginas sanas van en azul sólido, no en segundo plano.
 - **1.2 Explicaciones.** Para cada regla: qué significa, por qué importa
   y cómo se arregla. Viven en el código como datos; las usa el informe y
   un comando `seo-crawler explain <regla>`.
