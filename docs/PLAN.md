@@ -41,8 +41,11 @@ Estado a 23-12-2026:
   una redirección de entrada no salían como `redirect-loop`.
 - **Nombre de marca: Crawlroad**, elegido por Iván el 23-12-2026. El
   cambio es el bloque 1.5.
-- **En marcha:** el 1.3. Después, el 1.5 y el 1.4, por ese orden. La
-  primera versión no se publica hasta que esté hecho el 1.5.
+- **Bloque 1.3, fusionado** (pull request 5): `--output` escribe
+  `report.html`, y `crawl.json` lleva la hora de inicio, los ajustes, el
+  comando y los datos de cada hallazgo.
+- **En marcha:** el 1.5. Después, el 1.4. La primera versión no se publica
+  hasta que esté hecho el 1.5.
 
 ## 3. El terreno
 
