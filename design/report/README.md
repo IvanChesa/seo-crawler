@@ -1,9 +1,9 @@
 # The HTML report: design mockup
 
-Block 1.1 of [the plan](../../docs/PLAN.md). `mockup.html` is the design
-proposed for the report that `seo-crawler --output` will write from 0.2 on.
-It is a design to choose from, not the feature: nothing in `src/` writes it
-yet. Block 1.3 programs it once the design is accepted.
+Block 1.1 of [the plan](../../docs/PLAN.md). `mockup.html` is the design of
+the report that `seo-crawler --output` will write from 0.2 on, accepted on
+23 December 2026. It is not the feature: nothing in `src/` writes it yet.
+Block 1.3 programs it.
 
 Open `mockup.html` in a browser. It is a single file, it loads nothing from
 the network and it works from `file://`.
@@ -28,6 +28,8 @@ the network and it works from `file://`.
 | `data/test-site/` | The same for a real crawl of the local test site. |
 | `tools/test-site.mjs` | The test site: a fictional bike shop served on localhost, with SEO problems planted on purpose. It listens on this computer only. |
 | `tools/build-data.mjs` | Turns the two `crawl.json` files into the compact data embedded in `mockup.html`. |
+| `fonts/` | The three typefaces embedded in `mockup.html`, and their licence (`OFL.txt`). |
+| `tools/embed-fonts.mjs` | Writes them into `mockup.html` (see [Typography](#typography)). |
 | `screenshots/` | The images on this page. |
 
 The tools are plain Node scripts with no dependencies (run here with
@@ -222,21 +224,58 @@ forces one.
 
 ### Typography
 
-System fonts for now. A typeface is going to be embedded (see
-[Decisions taken](#decisions-taken)), and these stacks will stay behind it
-as the fallback.
+One family, embedded in the file: [Barlow](https://tribby.com/fonts/barlow/),
+by Jeremy Tribby. Its author relates it to the highway signs, number plates,
+buses and trains of California: the lettering of the road that the idea asks
+for. It has a condensed width for the headings and a normal one for reading,
+and its licence, the SIL Open Font License 1.1, lets it travel inside a
+report.
 
-| Role | Stack | Setting |
+| Role | Face | Behind it |
 |---|---|---|
-| Display: the site, headings, the numerals of the roadbook and the tally | `Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif` | weight 700, `font-stretch: 75%` |
-| Text | `Bahnschrift, "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` | weight 400 and 600, `font-stretch: 92%`, tabular figures |
-| Rule codes and commands only | `"Cascadia Mono", Consolas, "SF Mono", Menlo, ui-monospace, monospace` | |
+| Display: the site, headings, the numerals of the roadbook and the tally | Barlow Condensed Bold | `Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif`, weight 700, `font-stretch: 75%` |
+| Text | Barlow Medium and SemiBold, with tabular figures | `Bahnschrift, "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`, weights 400 and 600, `font-stretch: 92%` |
+| Rule codes and commands only | The system's | `"Cascadia Mono", Consolas, "SF Mono", Menlo, ui-monospace, monospace` |
 
-Bahnschrift is the DIN typeface that ships with Windows 10 and 11, with a
-width axis: one family gives the condensed display cut and the wider text
-cut. DIN is the lettering of road signs, which is where the idea comes
-from. macOS and iOS fall back to DIN Alternate and Avenir Next, other
-systems to their narrowest sans-serif.
+The design was accepted in Bahnschrift, the DIN typeface of Windows, and the
+cuts were chosen to match it. The lower case is as tall (0.516 em in both).
+Barlow's own Regular would be thinner, 0.071 em of stroke against 0.096, so
+the text uses the Medium (0.096) and the SemiBold (0.116, against 0.112).
+The three faces also borrow the ascent and descent of Bahnschrift, so every
+line sits where it did.
+
+| File in `fonts/` | Size |
+|---|---|
+| `BarlowCondensed-Bold.latin.woff2` | 22.4 KB |
+| `Barlow-Medium.latin.woff2` | 22.0 KB |
+| `Barlow-SemiBold.latin.woff2` | 22.8 KB |
+| The three | 67.2 KB, which are 90.7 KB of the report once written as base64 |
+
+They are the Latin cuts that Google Fonts serves, unchanged. Each has 227
+characters: the Latin alphabet with the accents and signs of Spanish and of
+its neighbours (`á ñ ü ¿ ¡ ª º « » · ç à ê ö ß`), curly quotes, dashes, the
+ellipsis and the euro. A character they do not have, such as a Greek or a
+Polish letter in the title of a crawled page, is drawn by the next face in
+the list.
+
+The files come from Google Fonts and not from the author's repository
+because of the figures. In the repository (version 1.422) the tabular figures
+of the condensed bold go from 0.412 to 0.481 em, so columns of numbers would
+not line up. In these (version 1.408) all ten are equally wide.
+
+To write them into the mockup again:
+
+```sh
+# From the files in fonts/
+node design/report/tools/embed-fonts.mjs
+
+# The same, after downloading any of them that is missing
+node design/report/tools/embed-fonts.mjs --fetch
+```
+
+Nothing has to be installed: the cuts come ready made, and the script holds
+the address and the SHA-256 of each one. The licence is in `fonts/OFL.txt`,
+and its notice goes in every report, in the comment above the faces.
 
 Sizes: 16 px text on a 1.5 line; 14 px for secondary lines and 13 px for
 the unit under a numeral and for rule codes; headings at 21, 26 and 30 to
@@ -263,7 +302,7 @@ empty and offers the way out ("No URL matches these filters." and "Clear
 the filters").
 
 The explanations of the 38 checks in the mockup are drafts written for this
-design. Block 1.2 writes the final texts.
+design. The final texts are those of block 1.2, in `src/explanations/`.
 
 ### Paper
 
@@ -377,7 +416,7 @@ takes the measured height of the bar, checked over 116 stops forwards and
 
 #### Screen reader
 
-Taken from the accessibility tree that Chrome exposes (3,063 nodes for the
+Taken from the accessibility tree that Chrome exposes (3,060 nodes for the
 test-site report, no control without a name, no duplicate id). No screen
 reader was listened to.
 
@@ -412,6 +451,7 @@ reader.
 | Reduced motion | Emulated `prefers-reduced-motion: reduce` | No animation; the rows are there at once |
 | Print | Print media and a PDF made from a dark session | 23 A4 pages for the test site, on white |
 | Touch | Phone emulation with a coarse pointer | No control under 44 px, marks of the map aside |
+| No network | Every request of the page recorded, with the network on and cut off | None but the file itself. The three typefaces load from inside it |
 
 #### Not tested
 
@@ -419,13 +459,18 @@ reader.
 - No browser other than Chrome: Firefox and Safari were not opened.
 - No real phone and no real printer: both are emulated.
 - No real high-contrast theme of Windows: `forced-colors` is emulated.
-- The look on systems without Bahnschrift, beyond one pass with Arial
-  forced, which kept the layout.
+- No browser that ignores `ascent-override` and `descent-override`, which
+  place the embedded typefaces on the line. With the two removed, in Chrome,
+  the text sits a tenth of an em lower; nothing is cut and nothing overlaps.
+- No system other than Windows. The text is drawn from the same three files
+  everywhere; the monospaced face is the system's, and so is the rest if
+  those files fail to load. On Windows nothing is cut or overlaps without
+  them.
 
 ### 10,000 URLs
 
-With the synthetic set, on the machine this was made on (Chrome, 1440 px).
-The ranges are what two runs gave:
+With the synthetic set, on the machine this was made on (Chrome, 1440 px),
+before the typefaces were embedded. The ranges are what two runs gave:
 
 | What | Time |
 |---|---|
@@ -438,15 +483,21 @@ The ranges are what two runs gave:
 | Open a check found on 861 URLs; 100 more rows | 1 ms; 7 ms |
 | Open the sheet of a URL | 17 to 24 ms |
 
-With 10,000 URLs the page holds 2,742 elements, because none of them is
+With 10,000 URLs the page holds 2,743 elements, because none of them is
 one per URL: the map is 40 SVG paths (one for each row and kind of mark),
 the table draws 50 rows and a check draws its URLs as they are asked for.
-The memory in use is 17 MB.
+The memory in use is 17 to 18 MB.
+
+The typefaces do not make it slower to open. The mockup with and without
+them, opened in turns ten times each on a busy computer, was ready in 226
+and 276 ms with 10,000 URLs and in 66 and 55 ms with the test site
+(medians): less than what one run differs from the next. The other actions
+above, measured again under the same load, took from 1 to 68 ms.
 
 The data of 10,000 URLs is 4.8 MB of JSON, about 480 bytes for each URL,
-and parsing it takes 37 ms. The styles and scripts of the report add 91 KB
-before any minifying. The real crawls embed 30 KB (40 URLs) and 78 KB (179
-URLs).
+and parsing it takes 37 ms. The styles and scripts of the report add 92 KB
+before any minifying, and the typefaces 90.7 KB. The real crawls embed 30 KB
+(40 URLs) and 78 KB (179 URLs).
 
 ## For block 1.3
 
@@ -457,6 +508,7 @@ Inside `mockup.html`:
 | Part | Where | For 1.3 |
 |---|---|---|
 | The report | `<style id="report-css">`, the markup inside `<body>` except the review bar, `<script id="report-js">` | This is what the program writes |
+| The typefaces | `<style id="report-fonts">`, written by `tools/embed-fonts.mjs` | Part of the report, as it is. The program will carry them, so `fonts/OFL.txt` has to go with its source and its packages |
 | The mockup | `<style id="mockup-css">`, the review bar (`.review`), `<script id="mockup-js">` | Leave out. It holds the data switch, the address parameters and the generator of the synthetic set |
 | The data | Two `<script type="application/json">` blocks, `#data-ivanchesa` and `#data-test-site` | One block, written by the program |
 
@@ -525,8 +577,8 @@ The design was accepted on 23 December 2026, with three points settled:
 - **Healthy pages stay solid blue**, where the starting point in the plan
   had them recede (see [Marks](#marks)).
 - **A typeface is embedded**, so that the report looks the same on every
-  system. That part is not in the mockup yet: until it is, the system
-  stacks in [Typography](#typography) are what it uses.
+  system, at the price of 90.7 KB in each one. It is Barlow (see
+  [Typography](#typography)).
 
 ### Decisions left open
 
