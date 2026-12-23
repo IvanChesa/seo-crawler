@@ -39,7 +39,10 @@ Estado a 23-12-2026:
   inglés y `seo-crawler explain`.
 - **Bucles de redirección, arreglado** (pull request 4): los que no tenían
   una redirección de entrada no salían como `redirect-loop`.
-- **En marcha:** el 1.3. Después, el 1.4.
+- **Nombre de marca: Crawlroad**, elegido por Iván el 23-12-2026. El
+  cambio es el bloque 1.5.
+- **En marcha:** el 1.3. Después, el 1.5 y el 1.4, por ese orden. La
+  primera versión no se publica hasta que esté hecho el 1.5.
 
 ## 3. El terreno
 
@@ -174,6 +177,13 @@ cliente tal cual.
   - El informe se entrega a clientes: el comando y los ajustes que muestra
     no pueden llevar contraseñas ni rutas del equipo de quien lo genera.
 - **1.4 Español.** `--lang es`: explicaciones e informe en español.
+- **1.5 Nombre nuevo: Crawlroad.** Va antes que el 1.4 y con ninguna otra
+  sesión en marcha, porque toca casi todos los archivos. Comando y paquete
+  `crawlroad`, biblioteca, User-Agent, informe, ejecutables, CI, los dos
+  README y el resto de la documentación. Donde se presenta el programa se
+  conserva «SEO crawler» como descripción, para que se encuentre. El
+  repositorio de GitHub lo renombra la sesión de control al fusionar. Los
+  códigos de regla y las columnas de los CSV no cambian.
 
 Hecho cuando: el informe de una web real con problemas se entiende sin
 abrir los CSV, funciona con teclado, en móvil y en modo oscuro, y pasa
@@ -328,8 +338,9 @@ De conocimiento general, sin comprobar hoy en su web.
   empezar la fase 5.
 - **Este archivo es público** al estar en el repositorio. No contiene
   nada personal.
-- **Nombre en crates.io.** `seo-crawler` está libre hoy; no se reserva
-  hasta publicar (fase 2).
+- **Nombre.** `crawlroad` estaba libre el 23-12-2026 en crates.io, npm,
+  GitHub, `.com` y `.dev`; no se reserva hasta publicar (fase 2). No se ha
+  consultado el registro de marcas (EUIPO, OEPM).
 
 ## 9. Cómo saber si va bien
 
