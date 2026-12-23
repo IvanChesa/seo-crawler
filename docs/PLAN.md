@@ -86,6 +86,11 @@ Lo que **no** va a ser:
 
 ## 5. Principios
 
+- **Se ejecuta en el PC de quien lo usa.** El rastreo, los datos y los
+  informes se quedan en su equipo: sin servidor nuestro, sin cuentas y sin
+  telemetría. La interfaz de la fase 5 también corre en local. Solo se
+  conecta a la web que se rastrea y, en la fase 7, a Google si el usuario
+  lo activa con su propia clave. Decidido por Iván el 23-12-2026.
 - **Educado por defecto.** Obedece el robots.txt, se identifica, no
   satura servidores.
 - **Lo que se ve es lo que hay.** Cada dato del informe se puede comprobar

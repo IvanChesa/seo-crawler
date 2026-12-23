@@ -64,6 +64,9 @@ y los códigos de salida (0, 1 con `--fail-on`, 2 si el programa falla).
 
 ## Lo que este proyecto no hace
 
+- No sale del PC de quien lo usa: ni servidor propio, ni cuentas, ni
+  telemetría, ni enviar resultados a ningún sitio. Solo se conecta a la
+  web que se rastrea y a servicios que el usuario active con su clave.
 - No copia código, interfaz ni textos de Screaming Frog ni de ninguna
   otra herramienta. Mismas necesidades, solución propia.
 - No se salta bloqueos: nada de resolver CAPTCHA, falsear huellas del
