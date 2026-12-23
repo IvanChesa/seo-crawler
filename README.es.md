@@ -49,6 +49,10 @@ Para usarlo desde cualquier carpeta, mueve `seo-crawler` a una que esté en el
 descargas con el navegador en vez de con `curl`, macOS lo bloquea hasta que
 ejecutes `xattr -d com.apple.quarantine` sobre el `seo-crawler` extraído.
 
+En Linux el programa usa los certificados raíz del sistema. Un escritorio o un
+servidor los tiene; en un contenedor mínimo puede hacer falta instalar el
+paquete `ca-certificates`.
+
 **Comprobar la descarga** (opcional). Cada versión lleva un archivo
 `SHA256SUMS`. La suma de tu archivo tiene que ser la que aparece ahí:
 

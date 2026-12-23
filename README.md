@@ -76,6 +76,9 @@ To use it from any folder, move `seo-crawler` to one in your `PATH`, such as
 a browser instead of `curl`, macOS blocks it until you run
 `xattr -d com.apple.quarantine` on the extracted `seo-crawler`.
 
+On Linux the program uses the system's root certificates. A desktop or a server
+has them; a minimal container may need the `ca-certificates` package.
+
 **Check the download** (optional). Each release has a `SHA256SUMS` file. Your
 file's sum must be the one listed there:
 
