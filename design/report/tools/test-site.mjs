@@ -5,8 +5,10 @@
 //   node design/report/tools/test-site.mjs [port] [external-port]
 //   seo-crawler http://localhost:4173/ --check-external --output <dir>
 //
-// No dependencies. The "external" site listens on 127.0.0.1 (a different
-// host name, so the crawler treats it as off-site).
+// No dependencies. Both servers answer on this computer only: the shop at
+// the two loopback addresses that "localhost" can resolve to, and the
+// "external" site at 127.0.0.1 (a different host name, so the crawler
+// treats it as off-site).
 //
 // What is planted, by rule code, is listed at the bottom (`PLANTED`) and
 // printed with --list.
@@ -537,15 +539,32 @@ function send(res, reply, method) {
   res.end(method === 'HEAD' ? undefined : body);
 }
 
-http.createServer((req, res) => {
+/** Listens on one loopback address. Nothing outside this computer can connect. */
+function listenLocally(handler, port, address, { optional = false, ready } = {}) {
+  const server = http.createServer(handler);
+  server.on('error', (err) => {
+    // A computer without IPv6 has no ::1 to listen on; 127.0.0.1 is enough there.
+    if (optional && (err.code === 'EADDRNOTAVAIL' || err.code === 'EAFNOSUPPORT')) return;
+    console.error(`Cannot listen on ${address} port ${port}: ${err.message}`);
+    process.exit(1);
+  });
+  server.listen(port, address, ready);
+}
+
+function shop(req, res) {
   const reply = routes.get(req.url) ?? NOT_FOUND;
   if (reply.drop) return req.socket.destroy();
   // A little latency, the same for a given path on every run.
   const delay = reply.delay ?? 15 + (hash(req.url) % 120);
   setTimeout(() => send(res, reply, req.method), delay);
-}).listen(PORT, '::', () => console.log(`Cadence Cycles test site on ${ORIGIN}/ (${routes.size} routes)`));
+}
 
-http.createServer((req, res) => {
+// "localhost" is ::1 for some clients and 127.0.0.1 for others, so the shop
+// listens on both. It does not listen on the network.
+listenLocally(shop, PORT, '127.0.0.1', { ready: () => console.log(`Cadence Cycles test site on ${ORIGIN}/ (${routes.size} routes), this computer only`) });
+listenLocally(shop, PORT, '::1', { optional: true });
+
+listenLocally((req, res) => {
   const ok = (body) => ({ status: 200, type: 'text/html; charset=utf-8', body: `<!doctype html><html lang="en"><head><title>${body} | Northgate Parts</title></head><body><h1>${body}</h1></body></html>` });
   const table = {
     '/': ok('Northgate Parts'),
@@ -553,4 +572,4 @@ http.createServer((req, res) => {
     '/api/status': { status: 503, type: 'text/plain', body: 'maintenance' },
   };
   send(res, table[req.url] ?? { status: 404, type: 'text/plain', body: 'not found' }, req.method);
-}).listen(EXT_PORT, '127.0.0.1', () => console.log(`External site on ${EXTERNAL}/`));
+}, EXT_PORT, '127.0.0.1', { ready: () => console.log(`External site on ${EXTERNAL}/`) });

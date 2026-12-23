@@ -26,7 +26,7 @@ the network and it works from `file://`.
 | `mockup.html` | The mockup. The report and the aids for reviewing it are kept apart inside it (see [For block 1.3](#for-block-13)). |
 | `data/ivanchesa.com/` | `crawl.json` from a real crawl of https://ivanchesa.com, and a `meta.json` with what `crawl.json` does not record. |
 | `data/test-site/` | The same for a real crawl of the local test site. |
-| `tools/test-site.mjs` | The test site: a fictional bike shop served on localhost, with SEO problems planted on purpose. |
+| `tools/test-site.mjs` | The test site: a fictional bike shop served on localhost, with SEO problems planted on purpose. It listens on this computer only. |
 | `tools/build-data.mjs` | Turns the two `crawl.json` files into the compact data embedded in `mockup.html`. |
 | `screenshots/` | The images on this page. |
 
@@ -36,22 +36,37 @@ Node 24).
 ## Looking at it
 
 The striped bar at the top is not part of the report. It switches the data
-and the colour scheme. The same choices work in the address:
+and the colour scheme. The address can ask for the same, and for a few
+states more:
 
-| In the address | Values | Effect |
+| Parameter | Values | Effect |
 |---|---|---|
-| `?data=` | `test-site` (default), `ivanchesa`, `synthetic-10k` | Which set of data is drawn |
-| `?theme=` | `light`, `dark` | Forces a colour scheme. Without it the report follows the system |
-| `?lens=issues` | | Marks the map by what needs fixing |
-| `?hl=` | a rule code, such as `missing-description` | Shows that check on the map |
-| `?open=` | rule codes separated by commas | Opens those checks in "What to fix" |
-| `?sheet=` | a path, such as `/sale/` | Opens the sheet of that URL |
-| `?at=` | an element id, such as `urls` | Scrolls there |
+| `data` | `test-site` (default), `ivanchesa`, `synthetic-10k` | Which set of data is drawn |
+| `theme` | `light`, `dark` | Forces a colour scheme. Without it the report follows the system |
+| `lens` | `issues`, `response` | Marks the map by what needs fixing, or by what the server answered |
+| `hl` | a rule code, such as `missing-description` | Shows that check on the map |
+| `open` | rule codes separated by commas | Opens those checks in "What to fix" |
+| `sheet` | a path, such as `/sale/` | Opens the sheet of that URL |
+| `at` | an element id, such as `urls` | Scrolls there |
 
-Where a viewer drops the query string, the hash does the same:
-`mockup.html#synthetic-10k`, or `mockup.html#data=ivanchesa&theme=dark`.
-The switch writes the set it shows into the hash, so a copied address
-opens the same data.
+Every parameter works in the query string and in the hash, written the same
+way: `mockup.html?data=ivanchesa&open=canonicalised&at=fix` and
+`mockup.html#data=ivanchesa&open=canonicalised&at=fix` give the same page.
+The hash is read again whenever it changes, and the name of a set alone is
+enough to choose the data: `mockup.html#synthetic-10k`. The switch in the
+bar writes the set it shows into the hash, so a copied address opens the
+same data.
+
+Not every viewer passes the address on to the page:
+
+| Where it is opened | What reaches the page |
+|---|---|
+| A browser, from `file://` or from a server | The query string and the hash: every parameter |
+| An artifact on claude.ai | Only a plain name in the hash: the data set (`#ivanchesa`, `#test-site`, `#synthetic-10k`) |
+| The preview panel of the Claude desktop app | Nothing. It opens a local file under an address of its own, without the query string or the hash |
+
+Where nothing reaches the page, the bar chooses the data and the colour
+scheme, and every other state is one press away in the report itself.
 
 ## The three sets of data
 
@@ -207,8 +222,9 @@ forces one.
 
 ### Typography
 
-System fonts only: the report has to open offline, and embedding a
-typeface is a decision left open (see [Decisions left open](#decisions-left-open)).
+System fonts for now. A typeface is going to be embedded (see
+[Decisions taken](#decisions-taken)), and these stacks will stay behind it
+as the fallback.
 
 | Role | Stack | Setting |
 |---|---|---|
@@ -499,17 +515,21 @@ If crawls are to be compared later (phase 4), the same three belong in
 `crawl.json` too. That changes a public format, so it is a decision for the
 control session.
 
+### Decisions taken
+
+The design was accepted on 23 December 2026, with three points settled:
+
+- **The second reading of the map** ("what needs fixing") stays. The plan
+  described one map. The default is still "what the server answered", the
+  view a client understands; the second is the view an SEO works from.
+- **Healthy pages stay solid blue**, where the starting point in the plan
+  had them recede (see [Marks](#marks)).
+- **A typeface is embedded**, so that the report looks the same on every
+  system. That part is not in the mockup yet: until it is, the system
+  stacks in [Typography](#typography) are what it uses.
+
 ### Decisions left open
 
-- **Embedding a typeface.** The system stacks give the intended look on
-  Windows and a close one on Apple systems; elsewhere the display type is
-  whatever narrow sans-serif exists. Embedding one open-licence DIN-style
-  family would make every report look the same, at the price of its weight
-  in every report and in the executable.
-- **The second reading of the map** ("what needs fixing") is an addition to
-  the plan, which described one map. It is the view an SEO works from; the
-  default stays "what the server answered", which is the view a client
-  understands.
 - **The note of a mark** cannot be reached with the pointer (finding 8). If
   strict conformance is wanted, it can be made to stay when the pointer
   reaches it, at the cost of the sweep.

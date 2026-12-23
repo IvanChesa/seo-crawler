@@ -1870,16 +1870,17 @@ const DATASETS = [
   },
 ];
 
-// ?data=, ?theme= and a few more for reviewing a state directly. A plain
-// hash works too (#synthetic-10k), for viewers that drop the query string.
-function readHash(into) {
-  let hash = '';
-  try { hash = decodeURIComponent(location.hash.slice(1)); } catch { /* not one of ours */ }
-  if (hash.includes('=')) for (const [k, v] of new URLSearchParams(hash)) into.set(k, v);
-  else if (DATASETS.some((set) => set.key === hash)) into.set('data', hash);
-  return into;
+// Review parameters, for reaching a state directly: data, theme, lens, hl,
+// open, sheet and at. They are read from the query string and from the hash,
+// written the same way (#data=ivanchesa&open=canonicalised) or, for the data
+// alone, as a plain name (#synthetic-10k). The hash is read again whenever it
+// changes. Some viewers drop one or both: README.md says which.
+/** The parameters in the hash, or null when the hash is an anchor of the report (#fix) or empty. */
+function readHash() {
+  const hash = location.hash.slice(1);
+  if (hash.includes('=')) return new URLSearchParams(hash);
+  return DATASETS.some((set) => set.key === hash) ? new URLSearchParams({ data: hash }) : null;
 }
-const params = readHash(new URLSearchParams(location.search));
 
 const root = document.documentElement, hostTheme = root.dataset.theme;
 const dataSelect = $('#rv-data'), themeSelect = $('#rv-theme');
@@ -1900,29 +1901,35 @@ function show(key) {
 dataSelect.innerHTML = DATASETS.map((set) => `<option value="${set.key}">${set.label}</option>`).join('');
 // The address follows the data, so that a copied link opens the same set.
 dataSelect.addEventListener('change', () => { location.hash = show(dataSelect.value).key; });
-addEventListener('hashchange', () => {
-  const key = readHash(new URLSearchParams()).get('data');
-  if (key && key !== shown) show(key);
-});
 themeSelect.addEventListener('change', () => setTheme(themeSelect.value));
-if (['light', 'dark'].includes(params.get('theme'))) { themeSelect.value = params.get('theme'); setTheme(themeSelect.value); }
 
-show(params.get('data'));
-
-// Review aids: ?lens=issues, ?hl=<rule>, ?open=<rule>,<rule>, ?sheet=<path>, ?at=<element id>
-const report = SeoCrawlerReport.report;
-const ruleByCode = (code) => report.rules.find((r) => r.code === code);
-if (params.get('lens') === 'issues') $('input[name="lens"][value="issues"]').click();
-if (ruleByCode(params.get('hl'))) SeoCrawlerReport.setHighlight(`r:${ruleByCode(params.get('hl')).i}`);
-for (const code of (params.get('open') ?? '').split(',')) {
-  const det = code && document.getElementById(`rule-${code}`);
-  if (det) { det.open = true; SeoCrawlerReport.fillRule(det); }
-}
-if (params.get('sheet')) {
-  const page = report.pages.find((p) => p.path === params.get('sheet'));
+/** Puts the report in the state the parameters ask for. `first` draws the data even when none is named. */
+function apply(params, first) {
+  if (['light', 'dark'].includes(params.get('theme'))) { themeSelect.value = params.get('theme'); setTheme(themeSelect.value); }
+  if (first || (params.has('data') && params.get('data') !== shown)) show(params.get('data'));
+  const report = SeoCrawlerReport.report;
+  // ?lens=issues or ?lens=response
+  const lens = $(`input[name="lens"][value="${params.get('lens') === 'issues' ? 'issues' : 'response'}"]`);
+  if (params.has('lens') && !lens.checked) lens.click();
+  // ?hl=<rule code>
+  const lit = report.rules.find((r) => r.code === params.get('hl'));
+  if (lit) SeoCrawlerReport.setHighlight(`r:${lit.i}`);
+  // ?open=<rule code>,<rule code>
+  for (const code of (params.get('open') ?? '').split(',')) {
+    const det = code && document.getElementById(`rule-${code}`);
+    if (det) { det.open = true; SeoCrawlerReport.fillRule(det); }
+  }
+  // ?sheet=<path>
+  const page = params.has('sheet') && report.pages.find((p) => p.path === params.get('sheet'));
   if (page) SeoCrawlerReport.openSheet(page.i, 'table');
+  // ?at=<element id>
+  if (params.get('at')) document.getElementById(params.get('at'))?.scrollIntoView({ behavior: 'instant', block: 'start' });
 }
-if (params.get('at')) document.getElementById(params.get('at'))?.scrollIntoView({ behavior: 'instant', block: 'start' });
+
+const atLoad = new URLSearchParams(location.search);
+for (const [k, v] of readHash() ?? []) atLoad.set(k, v);
+apply(atLoad, true);
+addEventListener('hashchange', () => { const params = readHash(); if (params) apply(params, false); });
 })();
 </script>
 
