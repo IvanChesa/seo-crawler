@@ -26,6 +26,16 @@ Versión 0.1.0, publicada en https://github.com/IvanChesa/seo-crawler.
 
 Lo que no hace está en la tabla de la sección 6.
 
+Estado a 23-12-2026:
+
+- **Fase 2, fusionada** (pull request 1). La CI compila los cinco
+  ejecutables y los prueba ya empaquetados. Falta lo que pide el «sí» de
+  Iván: la primera etiqueta (`v0.1.0`), que estrena el paso que crea la
+  versión en GitHub, y publicar en crates.io. Los pasos están en
+  `docs/RELEASING.md`.
+- **Bloque 1.1, maqueta entregada** (pull request 2, sin fusionar). Falta
+  que Iván la acepte o pida cambios. Hasta entonces no se encarga el 1.3.
+
 ## 3. El terreno
 
 Datos de GitHub y crates.io del 23-12-2026.
@@ -88,7 +98,7 @@ Lo que **no** va a ser:
 |---|---|---|---|---|
 | 0. Núcleo | 0.1 | Rastreo, 38 comprobaciones, CSV y JSON | hecha | — |
 | 1. Informe | 0.2 | Informe HTML entregable, explicaciones, español | 1 de diseño, 3 de programación | 0 |
-| 2. Instalable | 0.2.x | Ejecutables descargables, crates.io, informe de ejemplo en línea | 1 de programación | 0 (en paralelo con la 1) |
+| 2. Instalable | 0.2.x | Ejecutables descargables, crates.io, informe de ejemplo en línea | hecha, salvo etiquetar, crates.io y el informe de ejemplo | 0 (en paralelo con la 1) |
 | 3. Profundidad SEO | 0.3 | hreflang, datos estructurados, recursos, enlazado, duplicados, modos de rastreo | 8 de programación | 1 |
 | 4. Comparar | 0.4 | Guardar rastreos y ver qué ha cambiado | 2 de programación, 1 de diseño | 3.0 |
 | 5. Interfaz | 0.5 | Aplicación local en el navegador, dentro del ejecutable | 2 de diseño, 4 de programación | 4 |
@@ -120,11 +130,28 @@ cliente tal cual.
     verde azulado `#1f6f66` para las sanas **no** vale: se confunde con el
     rojo en protanopía. El modo oscuro está sin validar.
   - Un solo archivo, sin recursos externos, que funcione sin conexión.
+
+  Entregado el 23-12-2026 en `design/report/` (pull request 2): el informe
+  como libro de ruta de rally, con el mapa de profundidad como pieza
+  central. Su `README.md` recoge las decisiones, la revisión de
+  accesibilidad y qué parte de `mockup.html` es informe y cuál es ayuda
+  para revisarlo. Pendiente de que Iván elija.
 - **1.2 Explicaciones.** Para cada regla: qué significa, por qué importa
   y cómo se arregla. Viven en el código como datos; las usa el informe y
   un comando `seo-crawler explain <regla>`.
 - **1.3 Programación del informe.** Según la maqueta elegida. Debe ir
-  fluido con 10 000 URL.
+  fluido con 10 000 URL. Lo que la maqueta dejó a la vista y este bloque
+  tiene que resolver:
+  - `crawl.json` no guarda la hora de inicio, los ajustes ni el comando, y
+    el informe los muestra. Añadirlos es ampliar un formato público: se
+    anota en `CHANGELOG.md`. La fase 4 también los necesita.
+  - El `detail` de cada hallazgo es una frase en inglés con URL dentro.
+    Hay que darle estructura para enlazar las URL sin adivinarlas y para
+    que el bloque 1.4 lo diga en español.
+  - `design/` no debe entrar en el paquete de crates.io: añadirlo a
+    `exclude` en `Cargo.toml`.
+  - `http-page` salta en todas las páginas de una web en `localhost`.
+    Decidir si la regla se calla ahí.
 - **1.4 Español.** `--lang es`: explicaciones e informe en español.
 
 Hecho cuando: el informe de una web real con problemas se entiende sin
