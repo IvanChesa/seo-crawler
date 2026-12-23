@@ -90,7 +90,7 @@ cargo install --locked --path .
 # Rastrear una web y ver el resumen
 seo-crawler https://example.com
 
-# Guardarlo todo en CSV y JSON
+# Guardarlo todo: un informe para leer y los datos en CSV y JSON
 seo-crawler https://example.com --output informe
 
 # Comprobar también los enlaces externos
@@ -116,10 +116,39 @@ en inglés.
 
 | Archivo      | Una fila por | Contenido |
 |--------------|--------------|-----------|
+| `report.html`| (rastreo)    | el informe: una página para leer y para entregar |
 | `pages.csv`  | URL          | estado, destino de la redirección, clics desde el inicio, tiempo de respuesta, si es indexable y por qué no, título, descripción, h1, canonical, directivas de robots, número de palabras, enlaces que entran y salen… |
 | `links.csv`  | enlace       | origen, destino, texto del enlace, nofollow, estado del destino |
 | `issues.csv` | problema     | gravedad, regla, URL, detalle |
-| `crawl.json` | (rastreo)    | todo lo anterior en un solo archivo |
+| `crawl.json` | (rastreo)    | los datos de los tres CSV en un solo archivo, con los ajustes del rastreo |
+
+### El informe
+
+`report.html` es un solo archivo. Ábrelo en un navegador o envíaselo a quien
+tenga que arreglar la web: funciona sin conexión, no carga nada de la red y se
+imprime bien.
+
+![Parte de arriba de un informe: la web rastreada, un resumen en una frase, cuántos errores, avisos y notas hay y las primeras filas del mapa de profundidad](docs/report.png)
+
+Tiene cuatro partes:
+
+- **Depth map** (mapa de profundidad): una marca por URL, en filas según los
+  clics que hay desde la página de inicio. Las marcas muestran qué respondió cada URL
+  o qué hay que arreglar en ella.
+- **What to fix** (qué arreglar): las reglas que encontraron algo, primero los
+  errores. Cada una dice qué significa, por qué importa, cómo se arregla y en
+  qué URL está.
+- **All URLs** (todas las URL): una tabla para buscar, filtrar y ordenar.
+  Cualquier URL, aquí o en el mapa, abre una ficha con todo lo que se sabe de
+  ella: sus problemas, sus textos, el camino desde el inicio y las páginas que
+  la enlazan.
+- **About this crawl** (sobre este rastreo): cuándo y cómo se hizo, qué quedó
+  fuera, los límites de las reglas y un comando que lo repite.
+
+El informe contiene las direcciones y los textos de la web, así que trátalo
+como a la propia web si es privada. No contiene el usuario ni la contraseña de
+una URL de inicio como `https://usuario:clave@example.com`, ni rutas de tu
+ordenador. De momento está en inglés.
 
 ### Qué significa una regla
 
@@ -175,7 +204,7 @@ existe sugiere los más parecidos y termina con el código de salida 2.
 | `multiple-titles`, `multiple-descriptions`, `multiple-canonicals` | La etiqueta aparece más de una vez |
 | `missing-description`, `missing-h1` | La página no tiene |
 | `orphan-page` | Está en el sitemap, pero ninguna página la enlaza |
-| `http-page` | Página servida por HTTP sin cifrar |
+| `http-page` | Página servida por HTTP sin cifrar (no cuenta las webs de tu propio ordenador) |
 | `image-missing-alt` | Imágenes sin atributo `alt` |
 | `missing-lang`, `missing-viewport` | Falta `lang` en `<html>`; falta la etiqueta viewport |
 
@@ -214,7 +243,6 @@ existe sugiere los más parecidos y termina con el código de salida 2.
 - Validar hreflang (enlaces de vuelta, códigos de idioma)
 - Comprobar las URL de CSS, scripts y fuentes
 - Validar datos estructurados
-- Un informe en HTML
 - Comparar dos rastreos
 
 ## Desarrollo
@@ -228,8 +256,12 @@ cargo fmt
 El código tiene tres etapas, un módulo cada una: `crawler` anota lo que
 hay, `checks` decide qué está mal y `report` lo muestra y lo guarda. Una
 comprobación nueva es una fila en `RULES`, unas líneas en
-`checks::analyze` y su explicación en `src/explanations/`.
+`checks::analyze` y su explicación en `src/explanations/`. El informe HTML
+está en `src/report/`: `html.rs` une los archivos de `assets/`.
 
 ## Licencia
 
-[MIT](LICENSE)
+[MIT](LICENSE), salvo la tipografía que lleva dentro el informe HTML: Barlow y
+Barlow Condensed, de Jeremy Tribby, con la
+[SIL Open Font License 1.1](src/report/assets/fonts/OFL.txt). Tus informes son
+tuyos: ninguna de las dos licencias pone condiciones a lo que hagas con ellos.

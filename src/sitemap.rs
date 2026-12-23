@@ -9,6 +9,7 @@ use regex::Regex;
 use reqwest::Client;
 use url::Url;
 
+use crate::config::Config;
 use crate::model::SitemapFile;
 use crate::urls::{self, Scope};
 
@@ -88,6 +89,7 @@ pub async fn collect(
     client: &Client,
     start: Vec<Url>,
     scope: &Scope,
+    cfg: &Config,
 ) -> (Vec<SitemapFile>, Vec<String>) {
     let mut files = Vec::new();
     let mut pages = Vec::new();
@@ -106,7 +108,7 @@ pub async fn collect(
             entries: 0,
             error: None,
         };
-        match fetch(client, &url).await {
+        match fetch(client, cfg.authorized(url)).await {
             Err(error) => file.error = Some(error),
             Ok((status, body)) => {
                 file.status = Some(status);
@@ -135,9 +137,9 @@ pub async fn collect(
     (files, pages)
 }
 
-async fn fetch(client: &Client, url: &Url) -> Result<(u16, Vec<u8>), String> {
+async fn fetch(client: &Client, url: Url) -> Result<(u16, Vec<u8>), String> {
     let mut response = client
-        .get(url.clone())
+        .get(url)
         .send()
         .await
         .map_err(|e| crate::crawler::describe_error(&e))?;

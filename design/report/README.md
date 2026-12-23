@@ -2,8 +2,9 @@
 
 Block 1.1 of [the plan](../../docs/PLAN.md). `mockup.html` is the design of
 the report that `seo-crawler --output` will write from 0.2 on, accepted on
-23 December 2026. It is not the feature: nothing in `src/` writes it yet.
-Block 1.3 programs it.
+23 December 2026. Block 1.3 programmed it: the report itself is in
+`src/report/`, which is what to change from now on. The mockup stays as the
+reference of the design (see [What the program does otherwise](#what-the-program-does-otherwise)).
 
 Open `mockup.html` in a browser. It is a single file, it loads nothing from
 the network and it works from `file://`.
@@ -566,6 +567,28 @@ the report.
 If crawls are to be compared later (phase 4), the same three belong in
 `crawl.json` too. That changes a public format, so it is a decision for the
 control session.
+
+### What the program does otherwise
+
+Where the mockup and the real data did not agree, or the report has to be
+safe with the texts of any site:
+
+- The words are apart from the drawing, one file per language
+  (`src/report/assets/en.js`), and the texts of the rules come from
+  `src/explanations/`.
+- The page forbids any script but its own and any load (a Content Security
+  Policy), and has a line of text for viewers that do not run scripts.
+- The command is put together from the settings, so that it has no paths
+  nor passwords. It says "The command that repeats this crawl".
+- `detail` comes in pieces (`src/detail.rs`): the URLs are links without
+  looking for them in a sentence.
+- In the data (version 1): `rules` also has the three texts, `limits` has
+  the thresholds, `timeout_s` is `timeout_secs`, and texts over 1,000
+  characters come cut, with `tl`, `dl` and `hn` for the real figures.
+- "How it was done" has one more row, "Access", when the start URL had a
+  user name and a password. It does not say which.
+- `http-page` does not fire on localhost, so the test site has 104 warnings
+  fewer than in the mockup.
 
 ### Decisions taken
 

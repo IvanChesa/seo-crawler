@@ -3,8 +3,11 @@
 use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
+use url::Url;
 
+use crate::detail::{Answer, Detail, LinkedFrom, Tag};
 use crate::model::{CrawlResult, Edge, LinkKind, Page};
+use crate::urls;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -244,60 +247,52 @@ pub struct Issue {
     pub severity: Severity,
     pub code: &'static str,
     pub url: String,
+    /// What was found, as a phrase in English.
     pub detail: String,
+    /// The same, as data.
+    pub data: Detail,
 }
 
 #[derive(Default)]
 struct Issues(Vec<Issue>);
 
 impl Issues {
-    fn add(&mut self, code: &'static str, url: &str, detail: impl Into<String>) {
+    fn add(&mut self, code: &'static str, url: &str, data: Detail) {
         let rule = rule_for(code).unwrap_or_else(|| panic!("unknown rule {code}"));
         self.0.push(Issue {
             severity: rule.severity,
             code: rule.code,
             url: url.to_string(),
-            detail: detail.into(),
+            detail: data.to_string(),
+            data,
         });
     }
 }
 
-fn plural(n: usize, word: &str) -> String {
-    if n == 1 {
-        format!("1 {word}")
-    } else {
-        format!("{n} {word}s")
-    }
-}
-
-/// "linked from 3 pages, e.g. https://…" (empty when nothing links to it).
-fn linked_from(sources: &[&Edge]) -> String {
+/// The pages behind `sources`; `None` when nothing links to the URL.
+fn linked_from(sources: &[&Edge]) -> Option<LinkedFrom> {
     let distinct: HashSet<&str> = sources.iter().map(|e| e.from.as_str()).collect();
-    match sources.first() {
-        None => String::new(),
-        Some(first) => format!(
-            "linked from {}, e.g. {}",
-            plural(distinct.len(), "page"),
-            first.from
-        ),
+    sources.first().map(|first| LinkedFrom {
+        pages: distinct.len(),
+        example: first.from.clone(),
+    })
+}
+
+/// What `page` answered, and nothing else.
+fn answer(page: &Page) -> Detail {
+    Detail::Answer {
+        answer: Answer::of(page),
+        redirect_to: None,
+        linked_from: None,
     }
 }
 
-fn join_detail(parts: &[&str]) -> String {
-    parts
-        .iter()
-        .filter(|p| !p.is_empty())
-        .copied()
-        .collect::<Vec<_>>()
-        .join("; ")
-}
-
-fn status_text(page: &Page) -> String {
-    match (page.status, &page.error) {
-        (Some(status), _) => status.to_string(),
-        (None, Some(error)) => error.clone(),
-        (None, None) if page.blocked_by_robots => "blocked by robots.txt".into(),
-        (None, None) => "not fetched".into(),
+/// What `page` answered, and the pages that link to it.
+fn answer_and_links(page: &Page, sources: &[&Edge]) -> Detail {
+    Detail::Answer {
+        answer: Answer::of(page),
+        redirect_to: None,
+        linked_from: linked_from(sources),
     }
 }
 
@@ -319,15 +314,15 @@ fn duplicates<'a>(
             let other = group
                 .iter()
                 .find(|other| other.url != page.url)
-                .map(|other| other.url.as_str())
+                .map(|other| other.url.clone())
                 .unwrap_or_default();
             issues.add(
                 code,
                 &page.url,
-                format!(
-                    "shared with {}, e.g. {other}",
-                    plural(group.len() - 1, "other page")
-                ),
+                Detail::Shared {
+                    other_pages: group.len() - 1,
+                    example: other,
+                },
             );
         }
     }
@@ -350,6 +345,10 @@ fn redirect_path<'a>(page: &'a Page, by_url: &HashMap<&'a str, &'a Page>) -> (Ve
         }
     }
     (path, false)
+}
+
+fn owned(urls: &[&str]) -> Vec<String> {
+    urls.iter().map(|url| url.to_string()).collect()
 }
 
 /// Report the redirect loops that no chain leads into: every URL in them is
@@ -388,7 +387,12 @@ fn closed_loops<'a>(
         if let Some(first) = first {
             urls.rotate_left(first);
             urls.push(urls[0]);
-            issues.add("redirect-loop", urls[0], urls.join(" -> "));
+            let redirect_path = owned(&urls);
+            issues.add(
+                "redirect-loop",
+                urls[0],
+                Detail::RedirectLoop { redirect_path },
+            );
         }
     }
 }
@@ -423,53 +427,44 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
 
         if !page.internal {
             if page.is_broken() {
-                issues.add(
-                    "broken-external-link",
-                    url,
-                    join_detail(&[&status_text(page), &linked_from(sources)]),
-                );
+                issues.add("broken-external-link", url, answer_and_links(page, sources));
             }
             continue;
         }
 
         if page.blocked_by_robots {
-            if !sources.is_empty() {
-                issues.add("blocked-by-robots", url, linked_from(sources));
+            if let Some(linked_from) = linked_from(sources) {
+                issues.add("blocked-by-robots", url, Detail::Linked { linked_from });
             }
             continue;
         }
 
         if page.status.is_none() {
-            issues.add(
-                "fetch-error",
-                url,
-                join_detail(&[&status_text(page), &linked_from(sources)]),
-            );
+            issues.add("fetch-error", url, answer_and_links(page, sources));
             if page.in_sitemap {
-                issues.add("sitemap-non-200", url, status_text(page));
+                issues.add("sitemap-non-200", url, answer(page));
             }
             continue;
         }
 
         if page.is_broken() {
-            issues.add(
-                "broken-page",
-                url,
-                join_detail(&[&status_text(page), &linked_from(sources)]),
-            );
+            issues.add("broken-page", url, answer_and_links(page, sources));
             if page.in_sitemap {
-                issues.add("sitemap-non-200", url, status_text(page));
+                issues.add("sitemap-non-200", url, answer(page));
             }
             continue;
         }
 
         if page.is_redirect() {
-            let target = page.redirect_to.as_deref().unwrap_or_default();
             if page.in_sitemap {
                 issues.add(
                     "sitemap-non-200",
                     url,
-                    format!("{} to {target}", status_text(page)),
+                    Detail::Answer {
+                        answer: Answer::of(page),
+                        redirect_to: page.redirect_to.clone(),
+                        linked_from: None,
+                    },
                 );
             }
             let anchors: Vec<&Edge> = sources
@@ -481,11 +476,11 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
                 issues.add(
                     "internal-redirect-link",
                     url,
-                    format!(
-                        "{} to {target}; {}",
-                        status_text(page),
-                        linked_from(&anchors)
-                    ),
+                    Detail::Answer {
+                        answer: Answer::of(page),
+                        redirect_to: page.redirect_to.clone(),
+                        linked_from: linked_from(&anchors),
+                    },
                 );
             }
             // Report each chain once, from its first URL.
@@ -493,13 +488,17 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
                 let (chain, looped) = redirect_path(page, &by_url);
                 settled.extend(&chain);
                 let hops = chain.len() - 1;
+                let redirect_path = owned(&chain);
                 if looped {
-                    issues.add("redirect-loop", url, chain.join(" -> "));
+                    issues.add("redirect-loop", url, Detail::RedirectLoop { redirect_path });
                 } else if hops >= 2 {
                     issues.add(
                         "redirect-chain",
                         url,
-                        format!("{hops} hops: {}", chain.join(" -> ")),
+                        Detail::RedirectChain {
+                            hops,
+                            redirect_path,
+                        },
                     );
                 }
             }
@@ -507,25 +506,31 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
         }
 
         if page.in_sitemap && page.status != Some(200) {
-            issues.add("sitemap-non-200", url, status_text(page));
+            issues.add("sitemap-non-200", url, answer(page));
         }
 
         let Some(html) = page.html.as_ref().filter(|_| page.status == Some(200)) else {
             continue;
         };
 
-        if url.starts_with("http://") {
-            issues.add("http-page", url, "");
+        // Sites on one's own computer normally have no certificate.
+        let local = Url::parse(url).is_ok_and(|url| urls::is_loopback(&url));
+        if url.starts_with("http://") && !local {
+            issues.add("http-page", url, Detail::None);
         }
 
         match &html.title {
-            None => issues.add("missing-title", url, ""),
+            None => issues.add("missing-title", url, Detail::None),
             Some(title) => {
                 let len = title.chars().count();
+                let detail = || Detail::Length {
+                    characters: len,
+                    text: Some(title.clone()),
+                };
                 if len > TITLE_MAX {
-                    issues.add("title-too-long", url, format!("{len} characters: {title}"));
+                    issues.add("title-too-long", url, detail());
                 } else if len < TITLE_MIN {
-                    issues.add("title-too-short", url, format!("{len} characters: {title}"));
+                    issues.add("title-too-short", url, detail());
                 }
             }
         }
@@ -533,18 +538,25 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
             issues.add(
                 "multiple-titles",
                 url,
-                format!("{} <title> tags", html.title_count),
+                Detail::Repeated {
+                    tag: Tag::Title,
+                    count: html.title_count,
+                },
             );
         }
 
         match &html.description {
-            None => issues.add("missing-description", url, ""),
+            None => issues.add("missing-description", url, Detail::None),
             Some(description) => {
                 let len = description.chars().count();
+                let detail = Detail::Length {
+                    characters: len,
+                    text: None,
+                };
                 if len > DESCRIPTION_MAX {
-                    issues.add("description-too-long", url, format!("{len} characters"));
+                    issues.add("description-too-long", url, detail);
                 } else if len < DESCRIPTION_MIN {
-                    issues.add("description-too-short", url, format!("{len} characters"));
+                    issues.add("description-too-short", url, detail);
                 }
             }
         }
@@ -552,27 +564,46 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
             issues.add(
                 "multiple-descriptions",
                 url,
-                format!("{} meta descriptions", html.description_count),
+                Detail::Repeated {
+                    tag: Tag::Description,
+                    count: html.description_count,
+                },
             );
         }
 
         match html.h1.len() {
-            0 => issues.add("missing-h1", url, ""),
+            0 => issues.add("missing-h1", url, Detail::None),
             1 => {}
-            n => issues.add("multiple-h1", url, format!("{n} <h1> tags")),
+            count => issues.add(
+                "multiple-h1",
+                url,
+                Detail::Repeated {
+                    tag: Tag::H1,
+                    count,
+                },
+            ),
         }
 
         match &html.canonical {
-            None => issues.add("missing-canonical", url, ""),
+            None => issues.add("missing-canonical", url, Detail::None),
             Some(canonical) if canonical != url => {
-                issues.add("canonicalised", url, format!("canonical is {canonical}"));
+                issues.add(
+                    "canonicalised",
+                    url,
+                    Detail::Canonical {
+                        canonical: canonical.clone(),
+                    },
+                );
                 if let Some(target) = by_url.get(canonical.as_str())
                     && target.status != Some(200)
                 {
                     issues.add(
                         "canonical-broken",
                         url,
-                        format!("canonical {canonical} answers {}", status_text(target)),
+                        Detail::BrokenCanonical {
+                            canonical: canonical.clone(),
+                            canonical_answer: Answer::of(target),
+                        },
                     );
                 }
             }
@@ -582,14 +613,17 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
             issues.add(
                 "multiple-canonicals",
                 url,
-                format!("{} canonical tags", html.canonical_count),
+                Detail::Repeated {
+                    tag: Tag::Canonical,
+                    count: html.canonical_count,
+                },
             );
         }
 
         if page.noindex() {
-            issues.add("noindex", url, "");
+            issues.add("noindex", url, Detail::None);
             if page.in_sitemap {
-                issues.add("noindex-in-sitemap", url, "");
+                issues.add("noindex-in-sitemap", url, Detail::None);
             }
         }
 
@@ -597,46 +631,43 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
             issues.add(
                 "image-missing-alt",
                 url,
-                format!(
-                    "{} of {}",
-                    html.images_missing_alt,
-                    plural(html.image_count, "image")
-                ),
+                Detail::ImagesMissingAlt {
+                    images_missing_alt: html.images_missing_alt,
+                    image_count: html.image_count,
+                },
             );
         }
         if html.mixed_content > 0 {
             issues.add(
                 "mixed-content",
                 url,
-                plural(html.mixed_content, "http:// resource"),
+                Detail::MixedContent {
+                    mixed_content: html.mixed_content,
+                },
             );
         }
         if html.lang.is_none() {
-            issues.add("missing-lang", url, "");
+            issues.add("missing-lang", url, Detail::None);
         }
         if !html.has_viewport {
-            issues.add("missing-viewport", url, "");
+            issues.add("missing-viewport", url, Detail::None);
         }
-        if let Some(ms) = page.response_ms.filter(|ms| *ms > SLOW_MS) {
-            issues.add("slow-response", url, format!("{ms} ms"));
+        if let Some(response_ms) = page.response_ms.filter(|ms| *ms > SLOW_MS) {
+            issues.add("slow-response", url, Detail::Slow { response_ms });
         }
         match page.depth {
             Some(depth) if depth > DEEP_CLICKS => {
-                issues.add(
-                    "deep-page",
-                    url,
-                    format!("{depth} clicks from the start page"),
-                );
+                issues.add("deep-page", url, Detail::Deep { depth });
             }
             None if page.in_sitemap && !redirect_targets.contains(url) => {
-                issues.add("orphan-page", url, "");
+                issues.add("orphan-page", url, Detail::None);
             }
             _ => {}
         }
 
         if page.indexability().0 {
             if has_sitemap && !page.in_sitemap {
-                issues.add("not-in-sitemap", url, "");
+                issues.add("not-in-sitemap", url, Detail::None);
             }
             indexable.push(page);
         }
@@ -662,15 +693,23 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
     if let Some(robots) = &crawl.robots
         && matches!(robots.status, Some(400..=499))
     {
-        issues.add("no-robots-txt", &robots.url, status_text_for(robots.status));
+        issues.add(
+            "no-robots-txt",
+            &robots.url,
+            Detail::Answer {
+                answer: Answer {
+                    status: robots.status,
+                    error: None,
+                    blocked_by_robots: false,
+                },
+                redirect_to: None,
+                linked_from: None,
+            },
+        );
     }
     if !crawl.sitemaps.is_empty() && !has_sitemap {
-        let tried: Vec<&str> = crawl.sitemaps.iter().map(|s| s.url.as_str()).collect();
-        issues.add(
-            "no-sitemap",
-            &crawl.seed,
-            format!("tried {}", tried.join(", ")),
-        );
+        let tried = crawl.sitemaps.iter().map(|s| s.url.clone()).collect();
+        issues.add("no-sitemap", &crawl.seed, Detail::NoSitemap { tried });
     }
 
     // Stable, readable order: by rule, then by URL.
@@ -681,15 +720,12 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
     issues.0
 }
 
-fn status_text_for(status: Option<u16>) -> String {
-    status.map(|s| s.to_string()).unwrap_or_default()
-}
-
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::config::{Config, Settings};
     use crate::model::{HtmlData, SitemapFile};
 
     fn good(url: &str) -> Page {
@@ -759,8 +795,13 @@ mod tests {
     }
 
     fn crawl(pages: Vec<Page>, edges: Vec<Edge>) -> CrawlResult {
+        let seed = Url::parse("https://a.com/").unwrap();
+        let settings = Settings::new(&Config::new(seed.clone()));
         CrawlResult {
-            seed: "https://a.com/".into(),
+            started: "2026-12-23T12:00:16+01:00".into(),
+            command: settings.command(&seed),
+            settings,
+            seed: seed.into(),
             pages,
             edges,
             robots: None,
@@ -821,6 +862,22 @@ mod tests {
         assert_eq!(issue.url, "https://a.com/gone");
         assert_eq!(issue.detail, "404; linked from 1 page, e.g. https://a.com/");
         assert_eq!(issue.severity, Severity::Error);
+    }
+
+    #[test]
+    fn plain_http_is_reported_except_on_this_computer() {
+        let found = |url: &str| codes(&analyze(&crawl(vec![good(url)], vec![])), url);
+        assert_eq!(found("http://a.com/"), vec!["http-page"]);
+        assert_eq!(found("http://localhost.a.com/"), vec!["http-page"]);
+        for local in [
+            "http://localhost:4173/",
+            "http://shop.localhost/",
+            "http://127.0.0.1:8080/",
+            "http://127.1.2.3/",
+            "http://[::1]:8080/",
+        ] {
+            assert!(found(local).is_empty(), "{local}");
+        }
     }
 
     #[test]

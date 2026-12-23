@@ -121,13 +121,13 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           mkdir dist
-          7z a "dist/$PACKAGE.zip" "./$BIN_DIR/seo-crawler.exe" ./README.md ./LICENSE
+          7z a "dist/$PACKAGE.zip" "./$BIN_DIR/seo-crawler.exe" ./README.md ./LICENSE ./src/report/assets/fonts/OFL.txt
 
       - name: Package (tar.gz)
         if: runner.os != 'Windows'
         run: |
           mkdir -p dist "stage/$PACKAGE"
-          cp "$BIN_DIR/seo-crawler" README.md LICENSE "stage/$PACKAGE/"
+          cp "$BIN_DIR/seo-crawler" README.md LICENSE src/report/assets/fonts/OFL.txt "stage/$PACKAGE/"
           tar -czf "dist/$PACKAGE.tar.gz" -C stage "$PACKAGE"
 
       # Runs what was packaged, not what was built. The one-page crawl is
@@ -148,6 +148,7 @@ jobs:
           ls -l try
           test -f try/README.md
           test -f try/LICENSE
+          test -f try/OFL.txt
           [[ "$("$program" --version | tr -d '\r')" == "seo-crawler $VERSION" ]]
           "$program" https://ivanchesa.com --max-pages 1 --no-sitemap --quiet | tee summary.txt
           grep -Eq 'Failed requests +0' summary.txt

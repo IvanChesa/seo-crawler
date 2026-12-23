@@ -1,12 +1,18 @@
 //! URL normalisation and scope.
 
-use url::Url;
+use url::{Host, Url};
 
 /// Canonical form used to tell whether two URLs are the same resource:
-/// no fragment, no empty query. Scheme and host are already lowercased by
-/// the `url` crate, and default ports are dropped.
+/// no fragment, no empty query, no user name or password. Scheme and host
+/// are already lowercased by the `url` crate, and default ports are dropped.
+///
+/// A password says who is asking, not what for, and what the crawler records
+/// ends up in reports that are handed to other people.
 pub fn normalize(mut url: Url) -> Url {
     url.set_fragment(None);
+    // These only fail on URLs that cannot carry credentials.
+    let _ = url.set_username("");
+    let _ = url.set_password(None);
     if url.query() == Some("") {
         url.set_query(None);
     }
@@ -26,6 +32,20 @@ pub fn resolve(base: &Url, href: &str) -> Option<Url> {
     match url.scheme() {
         "http" | "https" => Some(normalize(url)),
         _ => None,
+    }
+}
+
+/// Whether the URL is on the computer that asks for it: `localhost`, its
+/// subdomains, 127.0.0.0/8 and ::1.
+pub fn is_loopback(url: &Url) -> bool {
+    match url.host() {
+        Some(Host::Domain(host)) => {
+            let host = host.strip_suffix('.').unwrap_or(host);
+            host == "localhost" || host.ends_with(".localhost")
+        }
+        Some(Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
     }
 }
 
@@ -85,6 +105,44 @@ mod tests {
             "https://a.com/x?b=1"
         );
         assert_eq!(normalize(u("http://a.com")).as_str(), "http://a.com/");
+    }
+
+    #[test]
+    fn normalize_drops_credentials() {
+        assert_eq!(
+            normalize(u("https://ana:s3cret@a.com/x")).as_str(),
+            "https://a.com/x"
+        );
+        assert_eq!(
+            normalize(u("https://ana@a.com/")).as_str(),
+            "https://a.com/"
+        );
+    }
+
+    #[test]
+    fn loopback_hosts() {
+        for local in [
+            "http://localhost/",
+            "http://localhost:4173/a",
+            "http://LOCALHOST./",
+            "http://shop.localhost/",
+            "http://127.0.0.1:8080/",
+            "http://127.9.8.7/",
+            "http://[::1]:3000/",
+        ] {
+            assert!(is_loopback(&u(local)), "{local}");
+        }
+        for remote in [
+            "http://example.com/",
+            "http://localhost.example.com/",
+            "http://notlocalhost/",
+            "http://128.0.0.1/",
+            "http://192.168.1.10/",
+            "http://127.0.0.1.example.com/",
+            "http://[::2]/",
+        ] {
+            assert!(!is_loopback(&u(remote)), "{remote}");
+        }
     }
 
     #[test]

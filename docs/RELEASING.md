@@ -59,9 +59,9 @@ versión preliminar, que no sale como la última.
    que el paquete de crates.io se compila.
 2. Compila para Windows (x64), macOS (Intel y Apple Silicon) y Linux (x64 y
    arm64).
-3. Empaqueta cada ejecutable con `README.md` y `LICENSE`, y prueba lo
-   empaquetado: arranca, dice la versión correcta y lee una página de
-   https://ivanchesa.com.
+3. Empaqueta cada ejecutable con `README.md`, `LICENSE` y `OFL.txt` (la
+   licencia de la tipografía del informe), y prueba lo empaquetado: arranca,
+   dice la versión correcta y lee una página de https://ivanchesa.com.
 4. Calcula las sumas y las guarda en `SHA256SUMS`.
 5. Crea la versión en GitHub Releases, ya pública, con los seis archivos.
 
