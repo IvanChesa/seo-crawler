@@ -236,6 +236,55 @@ async fn crawls_the_whole_site_and_finds_its_problems() {
 }
 
 #[tokio::test]
+async fn redirect_loops_linked_from_a_page_are_found() {
+    let site = serve(|_| {
+        HashMap::from([
+            (
+                "/",
+                html(
+                    "Links straight into redirect loops",
+                    "",
+                    r#"<a href="/y">Loop of two</a> <a href="/self">Loop of one</a>
+                        <a href="/old">Chain</a>"#,
+                ),
+            ),
+            ("/x", Reply::Redirect(301, "/y")),
+            ("/y", Reply::Redirect(301, "/x")),
+            // The fragment is not part of what the server is asked for.
+            ("/self", Reply::Redirect(302, "/self#again")),
+            ("/old", Reply::Redirect(301, "/mid")),
+            ("/mid", Reply::Redirect(301, "/")),
+        ])
+    })
+    .await;
+    let (_, issues) = run(&site, |_| {}).await;
+
+    let found = |code: &str| -> Vec<(String, String)> {
+        issues
+            .iter()
+            .filter(|i| i.code == code)
+            .map(|i| (i.url.clone(), i.detail.clone()))
+            .collect()
+    };
+    let (x, y, own) = (site.url("/x"), site.url("/y"), site.url("/self"));
+    assert_eq!(
+        found("redirect-loop"),
+        vec![
+            (own.clone(), format!("{own} -> {own}")),
+            (x.clone(), format!("{x} -> {y} -> {x}")),
+        ]
+    );
+    let (old, mid, home) = (site.url("/old"), site.url("/mid"), site.url("/"));
+    assert_eq!(
+        found("redirect-chain"),
+        vec![(old.clone(), format!("2 hops: {old} -> {mid} -> {home}"))]
+    );
+    for path in ["/x", "/y", "/self"] {
+        assert_eq!(site.hits(path), 1, "{path}");
+    }
+}
+
+#[tokio::test]
 async fn limits_are_respected() {
     let site = demo_site().await;
 

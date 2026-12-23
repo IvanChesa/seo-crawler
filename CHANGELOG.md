@@ -16,6 +16,11 @@ a public interface: any change to them is listed here.
 - `seo-crawler explain <RULE>`: what a rule means, why it matters and how to
   fix it. Without a rule, it lists them all.
 
+### Fixed
+
+- `redirect-loop` also finds the loops that no other redirect leads into, such
+  as two URLs that redirect to each other or one that redirects to itself.
+
 ## [0.1.0] - 2026-12-23
 
 First version.

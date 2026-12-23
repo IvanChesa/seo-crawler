@@ -34,13 +34,15 @@ pub(super) const TEXTS: &[(&str, Explanation)] = &[
     (
         "redirect-loop",
         Explanation {
-            meaning: "This URL redirects to another one, and following the redirects leads back \
-                to an address already visited. No page is ever reached.",
+            meaning: "This URL redirects to itself, or to others that lead back to an address \
+                already visited. No page is ever reached. Each loop is reported on the \
+                first URL that leads into it or, when none does, on one of its own.",
             why: "Browsers give up and show an error, and search engines have nothing to index.",
             fix: "Follow the chain shown for the URL and correct the redirect that sends it back, \
                 so that it ends in a page that answers 200. The usual cause is two rules that \
                 contradict each other, such as one that adds the final slash and another that \
-                removes it.",
+                removes it. A URL that redirects to itself may be waiting for a cookie, which \
+                crawlers normally do not keep: let it answer without one.",
         },
     ),
     (
