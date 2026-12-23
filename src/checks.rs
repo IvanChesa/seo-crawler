@@ -333,6 +333,66 @@ fn duplicates<'a>(
     }
 }
 
+/// The URLs a redirect goes through, from `page` to the last one known.
+/// In a loop, the last URL is the first one that had already appeared.
+fn redirect_path<'a>(page: &'a Page, by_url: &HashMap<&'a str, &'a Page>) -> (Vec<&'a str>, bool) {
+    let mut path = vec![page.url.as_str()];
+    let mut current = page;
+    while let Some(next) = current.redirect_to.as_deref() {
+        let looped = path.contains(&next);
+        path.push(next);
+        if looped {
+            return (path, true);
+        }
+        match by_url.get(next) {
+            Some(&next_page) if next_page.is_redirect() => current = next_page,
+            _ => break,
+        }
+    }
+    (path, false)
+}
+
+/// Report the redirect loops that no chain leads into: every URL in them is
+/// the target of another one, or of itself. `settled` holds the URLs of the
+/// chains already followed.
+///
+/// Each loop is reported once, on its first URL in alphabetical order: the
+/// order of the pages changes from one crawl to the next.
+fn closed_loops<'a>(
+    pages: &'a [Page],
+    by_url: &HashMap<&'a str, &'a Page>,
+    mut settled: HashSet<&'a str>,
+    issues: &mut Issues,
+) {
+    for page in pages.iter().filter(|p| p.internal && p.is_redirect()) {
+        if settled.contains(page.url.as_str()) {
+            continue;
+        }
+        let (path, looped) = redirect_path(page, by_url);
+        let known = path.iter().any(|url| settled.contains(url));
+        settled.extend(&path);
+        if !looped || known {
+            continue;
+        }
+        // Leave out whatever comes before the loop, and the repeated URL.
+        let (repeated, path) = path.split_last().expect("a path is never empty");
+        let mut urls: Vec<&str> = path
+            .iter()
+            .copied()
+            .skip_while(|url| url != repeated)
+            .collect();
+        let first = (0..urls.len())
+            .filter(|&i| by_url[urls[i]].internal)
+            .min_by_key(|&i| urls[i]);
+        // A loop entirely on other sites is not this site's to fix.
+        if let Some(first) = first {
+            urls.rotate_left(first);
+            urls.push(urls[0]);
+            issues.add("redirect-loop", urls[0], urls.join(" -> "));
+        }
+    }
+}
+
 pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
     let mut issues = Issues::default();
     let by_url: HashMap<&str, &Page> = crawl.pages.iter().map(|p| (p.url.as_str(), p)).collect();
@@ -351,6 +411,9 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
         .filter(|p| p.is_redirect())
         .filter_map(|p| p.redirect_to.as_deref())
         .collect();
+
+    // URLs of the redirect chains already followed.
+    let mut settled: HashSet<&str> = HashSet::new();
 
     let mut indexable: Vec<&Page> = Vec::new();
 
@@ -427,21 +490,8 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
             }
             // Report each chain once, from its first URL.
             if !redirect_targets.contains(url) {
-                let mut chain = vec![url];
-                let mut current = page;
-                let mut looped = false;
-                while let Some(next) = current.redirect_to.as_deref() {
-                    if chain.contains(&next) {
-                        chain.push(next);
-                        looped = true;
-                        break;
-                    }
-                    chain.push(next);
-                    match by_url.get(next) {
-                        Some(&next_page) if next_page.is_redirect() => current = next_page,
-                        _ => break,
-                    }
-                }
+                let (chain, looped) = redirect_path(page, &by_url);
+                settled.extend(&chain);
                 let hops = chain.len() - 1;
                 if looped {
                     issues.add("redirect-loop", url, chain.join(" -> "));
@@ -592,6 +642,8 @@ pub fn analyze(crawl: &CrawlResult) -> Vec<Issue> {
         }
     }
 
+    closed_loops(&crawl.pages, &by_url, settled, &mut issues);
+
     duplicates(&mut issues, "duplicate-title", &indexable, |p| {
         p.html.as_ref()?.title.as_ref().map(|t| t.to_lowercase())
     });
@@ -684,6 +736,15 @@ mod tests {
             redirect_to: Some(to.into()),
             ..status(url, 301)
         }
+    }
+
+    /// URL and detail of each `redirect-loop`.
+    fn loops(issues: &[Issue]) -> Vec<(&str, &str)> {
+        issues
+            .iter()
+            .filter(|i| i.code == "redirect-loop")
+            .map(|i| (i.url.as_str(), i.detail.as_str()))
+            .collect()
     }
 
     fn link(from: &str, to: &str) -> Edge {
@@ -854,27 +915,114 @@ mod tests {
     }
 
     #[test]
-    fn redirect_loop() {
+    fn redirect_loop_is_reported_from_the_url_that_leads_into_it() {
+        // "a" would come first among the URLs of the loop.
         let issues = analyze(&crawl(
             vec![
-                redirect("https://a.com/x", "https://a.com/y"),
-                redirect("https://a.com/y", "https://a.com/x"),
+                redirect("https://a.com/a", "https://a.com/b"),
+                redirect("https://a.com/b", "https://a.com/a"),
+                redirect("https://a.com/in", "https://a.com/a"),
             ],
-            vec![],
+            vec![link("https://a.com/", "https://a.com/a")],
         ));
-        // Both URLs are targets of each other, so neither starts the chain:
-        // a pure loop with no entry point is caught through whoever links in.
+        assert_eq!(
+            loops(&issues),
+            vec![(
+                "https://a.com/in",
+                "https://a.com/in -> https://a.com/a -> https://a.com/b -> https://a.com/a"
+            )]
+        );
         assert!(issues.iter().all(|i| i.code != "redirect-chain"));
+    }
 
+    #[test]
+    fn redirect_loop_without_a_way_in_is_reported_once() {
+        // Whatever order the pages were crawled in.
+        let mut pages = vec![
+            redirect("https://a.com/y", "https://a.com/z"),
+            redirect("https://a.com/z", "https://a.com/x"),
+            redirect("https://a.com/x", "https://a.com/y"),
+        ];
+        for _ in 0..pages.len() {
+            pages.rotate_left(1);
+            let issues = analyze(&crawl(
+                pages.clone(),
+                vec![link("https://a.com/", "https://a.com/y")],
+            ));
+            assert_eq!(
+                loops(&issues),
+                vec![(
+                    "https://a.com/x",
+                    "https://a.com/x -> https://a.com/y -> https://a.com/z -> https://a.com/x"
+                )]
+            );
+            assert!(issues.iter().all(|i| i.code != "redirect-chain"));
+        }
+    }
+
+    #[test]
+    fn redirect_to_itself_is_a_loop() {
         let issues = analyze(&crawl(
             vec![
-                redirect("https://a.com/in", "https://a.com/x"),
+                redirect("https://a.com/self", "https://a.com/self"),
+                // A second loop, to check that each one gets its own issue.
                 redirect("https://a.com/x", "https://a.com/y"),
                 redirect("https://a.com/y", "https://a.com/x"),
             ],
             vec![],
         ));
-        assert_eq!(codes(&issues, "https://a.com/in"), vec!["redirect-loop"]);
+        assert_eq!(
+            loops(&issues),
+            vec![
+                (
+                    "https://a.com/self",
+                    "https://a.com/self -> https://a.com/self"
+                ),
+                (
+                    "https://a.com/x",
+                    "https://a.com/x -> https://a.com/y -> https://a.com/x"
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn redirect_loop_through_another_site() {
+        let external = |url: &str, to: &str| Page {
+            internal: false,
+            ..redirect(url, to)
+        };
+
+        // Reported on the URL that belongs to this site.
+        let issues = analyze(&crawl(
+            vec![
+                redirect("https://b.com/x", "https://a.com/x"),
+                external("https://a.com/x", "https://b.com/x"),
+            ],
+            vec![],
+        ));
+        assert_eq!(
+            loops(&issues),
+            vec![(
+                "https://b.com/x",
+                "https://b.com/x -> https://a.com/x -> https://b.com/x"
+            )]
+        );
+
+        // The only way in is a URL of another site, which gets no issues of
+        // this kind: the loop is still reported, without what comes before.
+        let issues = analyze(&crawl(
+            vec![
+                external("https://b.com/out", "https://a.com/in"),
+                redirect("https://a.com/in", "https://a.com/x"),
+                redirect("https://a.com/x", "https://a.com/x"),
+            ],
+            vec![],
+        ));
+        assert_eq!(
+            loops(&issues),
+            vec![("https://a.com/x", "https://a.com/x -> https://a.com/x")]
+        );
     }
 
     #[test]
