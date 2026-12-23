@@ -38,11 +38,9 @@ Estado a 23-12-2026:
   lleve la tipografía incrustada.
 - **Bloque 1.2, fusionado** (pull request 3): las 38 explicaciones en
   inglés y `seo-crawler explain`.
-- **Arreglo encargado:** un bucle de redirecciones en el que no se entra
-  desde otra redirección no sale como `redirect-loop`. Es un error de la
-  0.1.0.
-- **Siguiente:** el 1.3, cuando estén fusionados la maqueta y ese arreglo
-  (los dos tocan lo mismo que él). Después, el 1.4.
+- **Bucles de redirección, arreglado** (pull request 4): los que no tenían
+  una redirección de entrada no salían como `redirect-loop`.
+- **Siguiente:** el 1.3, cuando esté fusionada la maqueta. Después, el 1.4.
 
 ## 3. El terreno
 
@@ -205,7 +203,8 @@ Objetivo: cubrir lo que un SEO técnico espera encontrar.
   responden 200. Que `missing-h1` tenga en cuenta el `alt` de una imagen
   dentro del `<h1>`.
 - **3.6 URL y redirecciones.** Mayúsculas, parámetros, barras finales
-  incoherentes, `meta refresh`.
+  incoherentes, `meta refresh`. Que `internal-redirect-link` no salte en
+  las URL de un bucle: su explicación dice que los enlaces funcionan.
 - **3.7 Modos de rastreo.** Lista de URL, solo sitemap, extracción a
   medida (selectores CSS y expresiones regulares), cabeceras y cookies
   propias, generar un `sitemap.xml`.
