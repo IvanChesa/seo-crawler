@@ -13,6 +13,8 @@ a public interface: any change to them is listed here.
 
 - Executables for Windows, macOS and Linux, built by the CI for each tagged
   version, with their SHA-256 sums.
+- `seo-crawler explain <RULE>`: what a rule means, why it matters and how to
+  fix it. Without a rule, it lists them all.
 
 ## [0.1.0] - 2026-12-23
 

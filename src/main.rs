@@ -4,22 +4,31 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use clap::{Parser, ValueEnum};
+use clap::{Parser, Subcommand, ValueEnum};
 use regex::Regex;
 use url::Url;
 
 use seo_crawler::checks::{self, Severity};
 use seo_crawler::config::Config;
 use seo_crawler::crawler::{self, Progress};
+use seo_crawler::explanations::Lang;
 use seo_crawler::report;
 
 /// Crawl a website and report its SEO problems: broken links, redirect
 /// chains, missing or duplicate titles, sitemap and robots.txt mistakes.
 #[derive(Parser, Debug)]
 #[command(name = "seo-crawler", version, about, max_term_width = 100)]
+// `seo-crawler <URL>` came first and stays as it was: a command cannot be
+// mixed with the options of a crawl, and there is no `help` command.
+#[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
+#[command(disable_help_subcommand = true)]
 struct Cli {
+    #[command(subcommand)]
+    command: Option<Command>,
+
     /// Where to start, e.g. https://example.com
-    url: String,
+    #[arg(required = true)]
+    url: Option<String>,
 
     /// Write pages.csv, links.csv, issues.csv and crawl.json to this folder
     #[arg(short, long, value_name = "DIR")]
@@ -86,6 +95,15 @@ struct Cli {
     quiet: bool,
 }
 
+#[derive(Subcommand, Debug)]
+enum Command {
+    /// Say what a rule means, why it matters and how to fix it
+    Explain {
+        /// Code of the rule, e.g. broken-page. Without it, list every rule
+        rule: Option<String>,
+    },
+}
+
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum FailOn {
     Error,
@@ -134,8 +152,36 @@ fn progress_line(progress: &Progress) -> String {
     format!("\r{:<WIDTH$}", format!("{head}{url}"))
 }
 
+fn explain(rule: Option<&str>) -> Result<ExitCode> {
+    let Some(code) = rule else {
+        report::print_rules();
+        return Ok(ExitCode::SUCCESS);
+    };
+    let Some(rule) = checks::rule_for(code) else {
+        let similar: Vec<String> = checks::similar_rules(code)
+            .iter()
+            .map(|rule| format!("'{}'", rule.code))
+            .collect();
+        let hint = match similar.split_last() {
+            None => String::new(),
+            Some((only, [])) => format!(" Did you mean {only}?"),
+            Some((last, rest)) => format!(" Did you mean {} or {last}?", rest.join(", ")),
+        };
+        bail!(
+            "there is no rule called '{code}'.{hint}\n\
+             Run 'seo-crawler explain' to see every rule."
+        );
+    };
+    report::print_explanation(rule, Lang::default());
+    Ok(ExitCode::SUCCESS)
+}
+
 async fn run(cli: Cli) -> Result<ExitCode> {
-    let mut cfg = Config::new(parse_seed(&cli.url)?);
+    if let Some(Command::Explain { rule }) = &cli.command {
+        return explain(rule.as_deref());
+    }
+    let url = cli.url.as_deref().context("the URL is missing")?;
+    let mut cfg = Config::new(parse_seed(url)?);
     cfg.concurrency = cli.concurrency.max(1);
     cfg.delay = Duration::from_millis(cli.delay);
     cfg.max_pages = cli.max_pages;
@@ -215,6 +261,28 @@ mod tests {
     fn cli_definition_is_consistent() {
         use clap::CommandFactory;
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn explain_does_not_get_in_the_way_of_a_crawl() {
+        let parse = |args: &str| Cli::try_parse_from(format!("seo-crawler {args}").split(' '));
+
+        let cli = parse("example.com --output explain --include explain -q").unwrap();
+        assert!(cli.command.is_none());
+        assert_eq!(cli.url.as_deref(), Some("example.com"));
+        assert_eq!(cli.output, Some(PathBuf::from("explain")));
+
+        // A host called "help" or "explain" can still be crawled.
+        assert_eq!(parse("help").unwrap().url.as_deref(), Some("help"));
+        for args in ["https://explain", "-- explain"] {
+            let cli = parse(args).unwrap();
+            assert!(cli.command.is_none(), "{args}");
+        }
+
+        // One thing or the other.
+        for args in ["--quiet", "example.com explain", "--quiet explain noindex"] {
+            assert!(parse(args).is_err(), "{args}");
+        }
     }
 
     #[test]

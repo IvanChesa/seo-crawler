@@ -9,7 +9,8 @@ use anstyle::{AnsiColor, Style};
 use anyhow::{Context, Result};
 use serde::Serialize;
 
-use crate::checks::{Issue, RULES, Severity};
+use crate::checks::{Issue, RULES, Rule, Severity};
+use crate::explanations::{Explanation, Lang, explanation_for};
 use crate::model::CrawlResult;
 
 #[derive(Debug, Default, Serialize)]
@@ -72,6 +73,12 @@ impl Summary {
 
 const BOLD: Style = Style::new().bold();
 const DIM: Style = Style::new().dimmed();
+
+const HEADINGS: [(Severity, &str); 3] = [
+    (Severity::Error, "ERRORS"),
+    (Severity::Warning, "WARNINGS"),
+    (Severity::Notice, "NOTICES"),
+];
 
 fn severity_style(severity: Severity) -> Style {
     let color = match severity {
@@ -183,11 +190,7 @@ fn write_summary(
         by_code.entry(issue.code).or_default().push(issue);
     }
 
-    for (severity, heading) in [
-        (Severity::Error, "ERRORS"),
-        (Severity::Warning, "WARNINGS"),
-        (Severity::Notice, "NOTICES"),
-    ] {
+    for (severity, heading) in HEADINGS {
         let rules: Vec<_> = RULES
             .iter()
             .filter(|rule| rule.severity == severity && by_code.contains_key(rule.code))
@@ -236,6 +239,90 @@ fn write_summary(
         )?;
     }
     Ok(())
+}
+
+/// Print every rule, grouped by severity: `seo-crawler explain`.
+pub fn print_rules() {
+    let _ = write_rules(&mut anstream::stdout().lock());
+}
+
+fn write_rules(out: &mut impl Write) -> std::io::Result<()> {
+    let width = RULES.iter().map(|rule| rule.code.len()).max().unwrap_or(0);
+    for (severity, heading) in HEADINGS {
+        let style = severity_style(severity);
+        writeln!(out, "\n{style}{heading}{style:#}")?;
+        for rule in RULES.iter().filter(|rule| rule.severity == severity) {
+            writeln!(out, "  {:<width$}  {}", rule.code, rule.title)?;
+        }
+    }
+    writeln!(
+        out,
+        "\nRun 'seo-crawler explain <RULE>' to see what one means and how to fix it."
+    )
+}
+
+/// Print what a rule means, why it matters and how to fix it:
+/// `seo-crawler explain <RULE>`.
+pub fn print_explanation(rule: &Rule, lang: Lang) {
+    if let Some(explanation) = explanation_for(rule.code, lang) {
+        let _ = write_explanation(&mut anstream::stdout().lock(), rule, explanation);
+    }
+}
+
+fn write_explanation(
+    out: &mut impl Write,
+    rule: &Rule,
+    explanation: &Explanation,
+) -> std::io::Result<()> {
+    const WIDTH: usize = 76;
+    let style = severity_style(rule.severity);
+    writeln!(out, "\n{BOLD}{}{BOLD:#}", rule.title)?;
+    writeln!(
+        out,
+        "{style}{}{style:#}  {DIM}{}{DIM:#}",
+        rule.severity.as_str(),
+        rule.code
+    )?;
+    for (heading, text) in [
+        ("What it means", explanation.meaning),
+        ("Why it matters", explanation.why),
+        ("How to fix it", explanation.fix),
+    ] {
+        writeln!(out, "\n{BOLD}{heading}{BOLD:#}")?;
+        for line in wrap(text, WIDTH) {
+            writeln!(out, "  {line}")?;
+        }
+    }
+    writeln!(out)
+}
+
+/// Break `text` into lines of up to `width` characters. Code between
+/// backticks stays in one piece, so that it can be copied.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut pieces: Vec<String> = Vec::new();
+    let mut in_code = false;
+    for word in text.split(' ') {
+        match pieces.last_mut() {
+            Some(piece) if in_code => {
+                piece.push(' ');
+                piece.push_str(word);
+            }
+            _ => pieces.push(word.to_string()),
+        }
+        in_code ^= word.matches('`').count() % 2 == 1;
+    }
+
+    let mut lines: Vec<String> = Vec::new();
+    for piece in pieces {
+        match lines.last_mut() {
+            Some(line) if line.chars().count() + 1 + piece.chars().count() <= width => {
+                line.push(' ');
+                line.push_str(&piece);
+            }
+            _ => lines.push(piece),
+        }
+    }
+    lines
 }
 
 fn opt<T: ToString>(value: &Option<T>) -> String {
@@ -426,4 +513,19 @@ pub fn write_files(dir: &Path, crawl: &CrawlResult, issues: &[Issue]) -> Result<
     writer.flush()?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wrap_keeps_code_in_one_piece() {
+        assert_eq!(
+            wrap("Add `<html lang=\"en\">` to it.", 12),
+            vec!["Add", "`<html lang=\"en\">`", "to it."]
+        );
+        assert_eq!(wrap("one two three", 7), vec!["one two", "three"]);
+        assert_eq!(wrap("one two three", 80), vec!["one two three"]);
+    }
 }

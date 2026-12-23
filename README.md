@@ -130,6 +130,9 @@ seo-crawler https://example.com/blog/ --include '/blog/'
 
 # In CI: fail the job when there are errors
 seo-crawler https://staging.example.com --fail-on error
+
+# What does this rule mean, and how do I fix it?
+seo-crawler explain broken-page
 ```
 
 Run `seo-crawler --help` for every option.
@@ -142,6 +145,34 @@ Run `seo-crawler --help` for every option.
 | `links.csv`  | link        | source, target, anchor text, nofollow, status of the target |
 | `issues.csv` | issue       | severity, rule, URL, detail |
 | `crawl.json` | (crawl)     | all of the above in one file |
+
+### What a rule means
+
+Every issue carries the code of its rule, such as `redirect-chain`.
+`seo-crawler explain <RULE>` says what the rule means, why it matters and how
+to fix it, without crawling anything:
+
+```
+$ seo-crawler explain redirect-chain
+
+Redirect chain (two or more hops)
+warning  redirect-chain
+
+What it means
+  This URL redirects to another one that also redirects: it takes two or more
+  redirects to get to the end. Each chain is reported once, on its first URL.
+
+Why it matters
+  Every redirect adds a wait before the page appears, and search engines may
+  give up on very long chains.
+
+How to fix it
+  Redirect the first URL straight to the final one, and do the same with the
+  ones in between. Then update the links that still use the old addresses.
+```
+
+`seo-crawler explain`, without a rule, lists them all. With a code that does
+not exist it suggests the closest ones and exits with status 2.
 
 ## What it checks
 
@@ -221,7 +252,8 @@ cargo fmt
 
 The code is three stages, one module each: `crawler` records what is
 there, `checks` decides what is wrong, `report` prints and writes it.
-A new check is a row in `RULES` and a few lines in `checks::analyze`.
+A new check is a row in `RULES`, a few lines in `checks::analyze` and its
+explanation in `src/explanations/`.
 
 ## License
 
