@@ -218,6 +218,27 @@ pub fn rule_for(code: &str) -> Option<&'static Rule> {
     RULES.iter().find(|rule| rule.code == code)
 }
 
+/// Rules someone may have meant by `input`, which is not a rule code: those
+/// that contain it ("canonical") and those spelled almost like it
+/// ("broken-pages"). Best match first.
+pub fn similar_rules(input: &str) -> Vec<&'static Rule> {
+    const MAX: usize = 5;
+    const MIN_SIMILARITY: f64 = 0.7;
+    let input = input.trim().to_ascii_lowercase().replace([' ', '_'], "-");
+    let mut found: Vec<(f64, &Rule)> = RULES
+        .iter()
+        .map(|rule| {
+            let similarity = strsim::normalized_damerau_levenshtein(&input, rule.code);
+            (similarity, rule)
+        })
+        .filter(|(similarity, rule)| {
+            *similarity >= MIN_SIMILARITY || (input.len() >= 3 && rule.code.contains(&input))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.total_cmp(&a.0));
+    found.into_iter().take(MAX).map(|(_, rule)| rule).collect()
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Issue {
     pub severity: Severity,
@@ -710,6 +731,17 @@ mod tests {
         for rule in RULES {
             assert!(seen.insert(rule.code), "duplicate rule {}", rule.code);
         }
+    }
+
+    #[test]
+    fn similar_rules_guess_what_was_meant() {
+        let codes = |input| -> Vec<_> { similar_rules(input).iter().map(|r| r.code).collect() };
+        assert_eq!(codes("broken-pages"), vec!["broken-page"]);
+        assert_eq!(codes("Missing_Title")[0], "missing-title");
+        assert_eq!(codes("canonicalized"), vec!["canonicalised"]);
+        assert_eq!(codes("robots"), vec!["no-robots-txt", "blocked-by-robots"]);
+        assert!(codes("hreflang").is_empty());
+        assert!(codes("").is_empty());
     }
 
     #[test]

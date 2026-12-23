@@ -104,6 +104,9 @@ seo-crawler https://example.com/blog/ --include '/blog/'
 
 # En integración continua: que falle si hay errores
 seo-crawler https://staging.example.com --fail-on error
+
+# ¿Qué significa esta regla y cómo se arregla?
+seo-crawler explain broken-page
 ```
 
 `seo-crawler --help` muestra todas las opciones. La salida del programa está
@@ -117,6 +120,34 @@ en inglés.
 | `links.csv`  | enlace       | origen, destino, texto del enlace, nofollow, estado del destino |
 | `issues.csv` | problema     | gravedad, regla, URL, detalle |
 | `crawl.json` | (rastreo)    | todo lo anterior en un solo archivo |
+
+### Qué significa una regla
+
+Cada problema lleva el código de su regla, como `redirect-chain`.
+`seo-crawler explain <REGLA>` dice qué significa, por qué importa y cómo se
+arregla, sin rastrear nada (de momento, en inglés):
+
+```
+$ seo-crawler explain redirect-chain
+
+Redirect chain (two or more hops)
+warning  redirect-chain
+
+What it means
+  This URL redirects to another one that also redirects: it takes two or more
+  redirects to get to the end. Each chain is reported once, on its first URL.
+
+Why it matters
+  Every redirect adds a wait before the page appears, and search engines may
+  give up on very long chains.
+
+How to fix it
+  Redirect the first URL straight to the final one, and do the same with the
+  ones in between. Then update the links that still use the old addresses.
+```
+
+`seo-crawler explain`, sin regla, las muestra todas. Con un código que no
+existe sugiere los más parecidos y termina con el código de salida 2.
 
 ## Qué comprueba
 
@@ -196,8 +227,8 @@ cargo fmt
 
 El código tiene tres etapas, un módulo cada una: `crawler` anota lo que
 hay, `checks` decide qué está mal y `report` lo muestra y lo guarda. Una
-comprobación nueva es una fila en `RULES` y unas líneas en
-`checks::analyze`.
+comprobación nueva es una fila en `RULES`, unas líneas en
+`checks::analyze` y su explicación en `src/explanations/`.
 
 ## Licencia
 

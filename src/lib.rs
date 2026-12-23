@@ -6,10 +6,13 @@
 //!    ([`model::Page`], [`model::Edge`]).
 //! 2. [`checks`] turns that record into a list of [`checks::Issue`]s.
 //! 3. [`report`] prints the summary and writes the CSV/JSON files.
+//!
+//! [`explanations`] says what each rule means and how to fix it.
 
 pub mod checks;
 pub mod config;
 pub mod crawler;
+pub mod explanations;
 pub mod model;
 pub mod parse;
 pub mod report;
