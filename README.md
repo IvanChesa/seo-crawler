@@ -116,7 +116,7 @@ cargo install --locked --path .
 # Crawl a site and print the summary
 seo-crawler https://example.com
 
-# Save everything as CSV and JSON
+# Save everything: a report to read, and the data as CSV and JSON
 seo-crawler https://example.com --output report
 
 # Also test the external links
@@ -141,10 +141,35 @@ Run `seo-crawler --help` for every option.
 
 | File         | One row per | Contents |
 |--------------|-------------|----------|
+| `report.html`| (crawl)     | the report: a page to read and to hand over |
 | `pages.csv`  | URL         | status, redirect target, click depth, response time, indexability and why, title, description, h1, canonical, robots directives, word count, links in and out… |
 | `links.csv`  | link        | source, target, anchor text, nofollow, status of the target |
 | `issues.csv` | issue       | severity, rule, URL, detail |
-| `crawl.json` | (crawl)     | all of the above in one file |
+| `crawl.json` | (crawl)     | the data of the three CSV files in one, with the settings of the crawl |
+
+### The report
+
+`report.html` is one file. Open it in a browser, or send it to whoever has to
+fix the site: it works offline, loads nothing from the network and prints well.
+
+![The top of a report: the site that was crawled, a one-sentence verdict, how many errors, warnings and notices there are, and the first rows of the depth map](docs/report.png)
+
+It has four parts:
+
+- **Depth map**: one mark per URL, in rows by how many clicks it is from the
+  start page. The marks show what each URL answered or what needs fixing on it.
+- **What to fix**: the rules that found something, errors first. Each one says
+  what it means, why it matters, how to fix it and on which URLs.
+- **All URLs**: a table to search, filter and sort. Any URL, here or on the
+  map, opens a sheet with everything known about it: its issues, its texts, the
+  way to it from the start page and the pages that link to it.
+- **About this crawl**: when and how it was done, what was left out, the limits
+  behind the rules and a command that repeats it.
+
+The report has the addresses and texts of the site, so treat it like the site
+itself if that is private. It does not have the user name and password of a
+start URL such as `https://user:password@example.com`, nor any path of your
+computer. The report is in English.
 
 ### What a rule means
 
@@ -200,7 +225,7 @@ not exist it suggests the closest ones and exits with status 2.
 | `multiple-titles`, `multiple-descriptions`, `multiple-canonicals` | The tag appears more than once |
 | `missing-description`, `missing-h1` | The page has none |
 | `orphan-page` | In the sitemap, but no page links to it |
-| `http-page` | Page served over plain HTTP |
+| `http-page` | Page served over plain HTTP (sites on your own computer are left out) |
 | `image-missing-alt` | Images without an `alt` attribute |
 | `missing-lang`, `missing-viewport` | No `lang` on `<html>`; no viewport meta tag |
 
@@ -239,7 +264,6 @@ not exist it suggests the closest ones and exits with status 2.
 - hreflang validation (return links, language codes)
 - Checking CSS, scripts and fonts for broken URLs
 - Structured data validation
-- An HTML report
 - Comparing two crawls
 
 ## Development
@@ -253,8 +277,12 @@ cargo fmt
 The code is three stages, one module each: `crawler` records what is
 there, `checks` decides what is wrong, `report` prints and writes it.
 A new check is a row in `RULES`, a few lines in `checks::analyze` and its
-explanation in `src/explanations/`.
+explanation in `src/explanations/`. The HTML report is in
+`src/report/`: `html.rs` puts together the files in `assets/`.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except the typefaces inside the HTML report: Barlow and Barlow
+Condensed, by Jeremy Tribby, under the
+[SIL Open Font License 1.1](src/report/assets/fonts/OFL.txt). Your reports are
+yours: neither licence puts conditions on what you do with them.

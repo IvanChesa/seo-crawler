@@ -13,6 +13,8 @@ use crate::checks::{Issue, RULES, Rule, Severity};
 use crate::explanations::{Explanation, Lang, explanation_for};
 use crate::model::CrawlResult;
 
+mod html;
+
 #[derive(Debug, Default, Serialize)]
 pub struct Summary {
     pub urls: usize,
@@ -342,9 +344,18 @@ struct JsonReport<'a> {
     crawl: &'a CrawlResult,
 }
 
-/// Write `pages.csv`, `links.csv`, `issues.csv` and `crawl.json` to `dir`.
-pub fn write_files(dir: &Path, crawl: &CrawlResult, issues: &[Issue]) -> Result<()> {
+/// Write `report.html` (in `lang`), `pages.csv`, `links.csv`, `issues.csv`
+/// and `crawl.json` to `dir`.
+pub fn write_files(dir: &Path, crawl: &CrawlResult, issues: &[Issue], lang: Lang) -> Result<()> {
     fs::create_dir_all(dir).with_context(|| format!("could not create {}", dir.display()))?;
+
+    let path = dir.join("report.html");
+    let mut writer = std::io::BufWriter::new(
+        fs::File::create(&path).with_context(|| format!("could not write {}", path.display()))?,
+    );
+    html::write(&mut writer, crawl, issues, lang)
+        .and_then(|()| writer.flush())
+        .with_context(|| format!("could not write {}", path.display()))?;
 
     // Pages linking to each URL.
     let mut inlinks: HashMap<&str, HashSet<&str>> = HashMap::new();

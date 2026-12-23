@@ -30,7 +30,8 @@ struct Cli {
     #[arg(required = true)]
     url: Option<String>,
 
-    /// Write pages.csv, links.csv, issues.csv and crawl.json to this folder
+    /// Write report.html, pages.csv, links.csv, issues.csv and crawl.json to
+    /// this folder
     #[arg(short, long, value_name = "DIR")]
     output: Option<PathBuf>,
 
@@ -221,13 +222,14 @@ async fn run(cli: Cli) -> Result<ExitCode> {
 
     match &cli.output {
         Some(dir) => {
-            report::write_files(dir, &crawl, &issues)?;
+            report::write_files(dir, &crawl, &issues, Lang::default())?;
             println!(
-                "Full report in {} (pages.csv, links.csv, issues.csv, crawl.json)",
+                "Full report in {}: open report.html (pages.csv, links.csv, issues.csv and \
+                 crawl.json have the data)",
                 dir.display()
             );
         }
-        None => println!("Add --output DIR to save the full report as CSV and JSON."),
+        None => println!("Add --output DIR to save the full report as HTML, CSV and JSON."),
     }
 
     let failed = cli.fail_on.is_some_and(|level| {

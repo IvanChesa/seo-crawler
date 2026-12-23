@@ -3,7 +3,9 @@
 //!
 //! There is one table per language, one file each. To add a language: a file
 //! with its table, a variant in [`Lang`] and its entry in [`Lang::ALL`]. The
-//! tests below then fail until every rule has its three texts.
+//! tests below then fail until every rule has its three texts, and the
+//! compiler asks for the rest: the phrases of [`crate::detail`] and the words
+//! of the HTML report.
 
 mod en;
 
@@ -30,6 +32,13 @@ pub enum Lang {
 
 impl Lang {
     pub const ALL: &'static [Lang] = &[Lang::En];
+
+    /// Its language tag: `en`.
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::En => "en",
+        }
+    }
 
     fn texts(self) -> &'static [(&'static str, Explanation)] {
         match self {

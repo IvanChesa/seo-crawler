@@ -15,11 +15,31 @@ a public interface: any change to them is listed here.
   version, with their SHA-256 sums.
 - `seo-crawler explain <RULE>`: what a rule means, why it matters and how to
   fix it. Without a rule, it lists them all.
+- `--output` also writes `report.html`: the whole crawl as a page to read and
+  to hand over. It is one file that opens offline and loads nothing. It has a
+  map of the site by clicks from the start page, what to fix and how, a table
+  of all the URLs with a sheet for each one, and how the crawl was done.
+- `crawl.json`: the start time (`crawl.started`), the settings
+  (`crawl.settings`) and a command that repeats the crawl (`crawl.command`).
+  They have no passwords and no paths of the computer.
+- `crawl.json`: `data` in each issue, with the facts behind `detail` (status,
+  lengths, URLs…) as separate fields. The `detail` sentence is the same as
+  before.
+
+### Changed
+
+- `http-page` leaves out the sites on this same computer: `localhost`,
+  `*.localhost`, `127.0.0.0/8` and `::1`.
+- The program carries the Barlow typefaces for the report, under the SIL Open
+  Font License 1.1. The code is still MIT.
 
 ### Fixed
 
 - `redirect-loop` also finds the loops that no other redirect leads into, such
   as two URLs that redirect to each other or one that redirects to itself.
+- When the start URL has a user name and a password
+  (`https://user:password@example.com`), they no longer appear on screen nor in
+  any file. They are sent only to that site.
 
 ## [0.1.0] - 2026-12-23
 

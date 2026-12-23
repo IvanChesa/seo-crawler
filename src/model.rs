@@ -4,6 +4,8 @@ use std::time::Duration;
 
 use serde::Serialize;
 
+use crate::config::Settings;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LinkKind {
@@ -179,6 +181,12 @@ pub struct RobotsInfo {
 #[derive(Debug, Clone, Serialize)]
 pub struct CrawlResult {
     pub seed: String,
+    /// When the crawl started, in the time zone of the computer that ran it:
+    /// `2026-12-23T12:00:16+01:00`.
+    pub started: String,
+    pub settings: Settings,
+    /// The command that repeats this crawl. See [`Settings::command`].
+    pub command: String,
     pub pages: Vec<Page>,
     pub edges: Vec<Edge>,
     pub robots: Option<RobotsInfo>,

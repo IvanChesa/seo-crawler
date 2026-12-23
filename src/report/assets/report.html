@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<!--
+  Written by {{name}}: {{repository}}
+
+  One file, no external resources: it opens offline, and the policy below
+  keeps the browser from loading anything or running any other script.
+-->
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{nonce}}'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<title>{{name}}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>
+{{fonts}}</style>
+<style>
+{{css}}</style>
+</head>
+<body>
+<noscript><p class="noscript">{{noscript}}</p></noscript>
+<a class="skip" href="#main" data-t="skip"></a>
+
+<header class="mast">
+  <div class="wrap">
+    <p class="mast-run"><span data-t="brand"></span><time id="m-date"></time></p>
+    <div class="mast-main">
+      <div>
+        <h1><span class="vh" data-t="titlePrefix"></span><span id="m-host"></span></h1>
+        <p class="verdict" id="m-verdict"></p>
+        <p class="lede" id="m-lede"></p>
+        <p class="partial" id="m-partial" hidden></p>
+      </div>
+      <ul class="tally" id="m-tally" data-t-label="tally"></ul>
+    </div>
+  </div>
+</header>
+
+<nav class="secnav" data-t-label="sections">
+  <div class="wrap">
+    <p class="secnav-host" id="n-host" aria-hidden="true"></p>
+    <ul>
+      <li><a href="#map" data-t="navMap"></a></li>
+      <li><a href="#fix" data-t="navFix"></a></li>
+      <li><a href="#urls" data-t="navUrls"></a></li>
+      <li><a href="#about" data-t="navAbout"></a></li>
+    </ul>
+  </div>
+</nav>
+
+<main id="main" tabindex="-1">
+  <section class="sec" id="map" aria-labelledby="map-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="map-h" data-t="mapTitle"></h2>
+        <p class="sec-lede" data-t="mapLede"></p>
+      </div>
+      <div class="map-tools">
+        <div class="seg" role="radiogroup" aria-labelledby="lens-l">
+          <span class="seg-l" id="lens-l" data-t="lens"></span>
+          <label><input type="radio" name="lens" value="response" checked><span data-t="lensResponse"></span></label>
+          <label><input type="radio" name="lens" value="issues"><span data-t="lensIssues"></span></label>
+        </div>
+        <ul class="legend" id="legend" data-t-label="legend"></ul>
+      </div>
+      <p class="legend-note" id="legend-note"></p>
+      <p class="map-hl" id="map-hl" tabindex="-1" hidden></p>
+      <p class="vh" id="map-help" data-t="mapHelp"></p>
+      <div class="roadbook" id="roadbook"></div>
+    </div>
+  </section>
+
+  <section class="sec" id="fix" aria-labelledby="fix-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="fix-h" data-t="fixTitle"></h2>
+        <p class="sec-lede" id="fix-lede"></p>
+      </div>
+      <div id="fix-body"></div>
+    </div>
+  </section>
+
+  <section class="sec" id="urls" aria-labelledby="urls-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="urls-h" data-t="urlsTitle"></h2>
+        <p class="sec-lede" data-t="urlsLede"></p>
+      </div>
+      <div class="table-tools">
+        <label class="field grow"><span data-t="search"></span><input type="search" id="t-q" data-t-hint="searchHint" autocomplete="off" spellcheck="false"></label>
+        <div class="field"><span id="t-resp-l" data-t="answers"></span><div class="chips" id="t-resp" role="group" aria-labelledby="t-resp-l"></div></div>
+        <label class="field"><span data-t="issues"></span><select id="t-issue"></select></label>
+        <label class="field"><span data-t="kinds"></span><select id="t-kind"></select></label>
+      </div>
+      <p class="t-status" id="t-status" role="status"></p>
+      <div class="urls-box">
+      <table class="urls" id="t-table" aria-labelledby="urls-h">
+        <colgroup><col class="c-url"><col class="c-status"><col class="c-depth"><col class="c-index"><col class="c-title"><col class="c-issues"><col class="c-ms"><col class="c-inl"></colgroup>
+        <thead><tr id="t-head"></tr></thead>
+        <tbody id="t-body"></tbody>
+      </table>
+      </div>
+      <p class="t-empty" id="t-empty" hidden><span data-t="empty"></span> <button type="button" class="btn" id="t-clear" data-t="clear"></button></p>
+      <nav class="pager" data-t-label="tablePages">
+        <button type="button" class="btn" id="t-prev" data-t="previous"></button>
+        <span id="t-page"></span>
+        <button type="button" class="btn" id="t-next" data-t="next"></button>
+      </nav>
+    </div>
+  </section>
+
+  <section class="sec" id="about" aria-labelledby="about-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="about-h" data-t="aboutTitle"></h2>
+        <p class="sec-lede" data-t="aboutLede"></p>
+      </div>
+      <div class="about" id="about-body"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><b>{{name}}</b> <span id="f-version"></span> <span data-t="footTool"></span> <a href="{{repository}}">{{repository_short}}</a></p>
+    <p data-t="footOffline"></p>
+  </div>
+</footer>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheet-h" closedby="any">
+  <div class="sheet-in">
+    <header class="sheet-head">
+      <p class="sheet-status" id="sheet-status"></p>
+      <button type="button" class="btn" id="sheet-close" data-t="close"></button>
+      <h1 id="sheet-h" tabindex="-1"></h1>
+      <p class="sheet-links"><a id="sheet-open" target="_blank" rel="noopener noreferrer" data-t="openUrl"></a><button type="button" class="linkbtn" id="sheet-copy" data-t="copyUrl"></button></p>
+    </header>
+    <div class="sheet-body" id="sheet-body"></div>
+    <footer class="sheet-foot">
+      <button type="button" class="btn" id="sheet-prev" data-t="previous"></button>
+      <div class="sheet-mid"><p id="sheet-pos" role="status"></p><button type="button" class="linkbtn" id="sheet-back" hidden></button></div>
+      <button type="button" class="btn" id="sheet-next" data-t="next"></button>
+    </footer>
+    <p class="vh" id="sheet-live" role="status"></p>
+  </div>
+</dialog>
+
+<div class="tip" id="tip" hidden></div>
+<p class="vh" id="live" role="status"></p>
+
+<script type="application/json" id="report-data">{{data}}</script>
+<script nonce="{{nonce}}">
+{{text}}</script>
+<script nonce="{{nonce}}">
+{{script}}</script>
+</body>
+</html>

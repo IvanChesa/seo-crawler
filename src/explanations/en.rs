@@ -255,7 +255,9 @@ pub(super) const TEXTS: &[(&str, Explanation)] = &[
     (
         "http-page",
         Explanation {
-            meaning: "The page is served over `http://`, without encryption.",
+            meaning: "The page is served over `http://`, without encryption. Pages on your own \
+                computer (`localhost`, `127.0.0.1`) are not reported: going without HTTPS is \
+                normal there.",
             why: "Browsers mark the page as not secure, what visitors type can be read on the \
                 way, and search engines prefer the HTTPS version of a page when there is one.",
             fix: "Install a certificate, which many hosting companies include for free. Then \

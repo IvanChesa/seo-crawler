@@ -12,7 +12,7 @@ use tokio::task::JoinSet;
 use tokio::time::Instant;
 use url::Url;
 
-use crate::config::Config;
+use crate::config::{Config, Settings};
 use crate::model::{CrawlResult, Edge, LinkKind, Page, RobotsInfo};
 use crate::robots::Robots;
 use crate::urls::{self, Scope};
@@ -182,8 +182,9 @@ fn robots_url(url: &Url) -> Url {
     robots
 }
 
-async fn fetch_robots(client: &Client, url: &Url) -> Robots {
-    let Ok(response) = client.get(robots_url(url)).send().await else {
+async fn fetch_robots(client: &Client, url: &Url, cfg: &Config) -> Robots {
+    let request = client.get(cfg.authorized(robots_url(url)));
+    let Ok(response) = request.send().await else {
         return Robots::allow_all(None);
     };
     let status = response.status().as_u16();
@@ -205,7 +206,7 @@ async fn fetch_page(client: &Client, task: &Task, cfg: &Config) -> Page {
     };
 
     let started = Instant::now();
-    let mut response = match client.get(task.url.clone()).send().await {
+    let mut response = match client.get(cfg.authorized(task.url.clone())).send().await {
         Ok(response) => response,
         Err(error) => {
             page.error = Some(describe_error(&error));
@@ -334,6 +335,7 @@ where
     P: FnMut(Progress<'_>),
 {
     let started = Instant::now();
+    let started_at = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
     let cfg = Arc::new(cfg);
     let client = build_client(&cfg, redirect::Policy::none())?;
     // robots.txt and sitemaps are fetched following redirects.
@@ -349,7 +351,7 @@ where
     let mut sitemap_pages = Vec::new();
 
     if cfg.respect_robots || cfg.use_sitemaps {
-        let robots = Arc::new(fetch_robots(&aux_client, &seed).await);
+        let robots = Arc::new(fetch_robots(&aux_client, &seed, &cfg).await);
         robots_info = Some(RobotsInfo {
             url: robots_url(&seed).into(),
             status: robots.status,
@@ -359,14 +361,15 @@ where
             let mut start: Vec<Url> = robots
                 .sitemaps
                 .iter()
-                .filter_map(|s| Url::parse(s.trim()).ok())
+                .filter_map(|s| Url::parse(s.trim()).ok().map(urls::normalize))
                 .collect();
             if start.is_empty()
                 && let Ok(default) = seed.join("/sitemap.xml")
             {
                 start.push(default);
             }
-            (sitemap_files, sitemap_pages) = sitemap::collect(&aux_client, start, &scope).await;
+            (sitemap_files, sitemap_pages) =
+                sitemap::collect(&aux_client, start, &scope, &cfg).await;
         }
         robots_cache.insert(seed.origin().ascii_serialization(), robots);
     }
@@ -406,7 +409,7 @@ where
                     let robots = match robots_cache.get(&origin) {
                         Some(robots) => robots.clone(),
                         None => {
-                            let robots = Arc::new(fetch_robots(&aux_client, &task.url).await);
+                            let robots = Arc::new(fetch_robots(&aux_client, &task.url, &cfg).await);
                             robots_cache.insert(origin, robots.clone());
                             robots
                         }
@@ -526,8 +529,12 @@ where
 
     recompute_depths(seed.as_str(), &mut pages, &edges);
 
+    let settings = Settings::new(&cfg);
     Ok(CrawlResult {
+        command: settings.command(&seed),
         seed: seed.into(),
+        started: started_at,
+        settings,
         pages,
         edges,
         robots: robots_info,
