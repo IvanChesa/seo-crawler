@@ -2,9 +2,9 @@
 // (src/explanations/) and the details of the findings (src/detail.rs), which
 // come with the data.
 //
-// Another language is another file like this one, with the same keys. Values
-// are plain text unless the key ends in "Html"; in those, whatever comes in
-// as an argument has already been escaped.
+// Another language is another file like this one, with the same keys (a test
+// in ../html.rs checks it). Values are plain text unless the key ends in
+// "Html"; in those, whatever comes in as an argument has already been escaped.
 const TEXT = (() => {
   'use strict';
   const whole = new Intl.NumberFormat('en-GB');
@@ -326,12 +326,16 @@ const TEXT = (() => {
       notLinked: 'No page links to it',
       linkedFrom: 'Linked from',
       pages: (n) => count(n, 'page'),
+      onlyRedirected: 'No page: it is reached through a redirect',
       linksOut: 'Links out',
       linksOutValue: (inside, outside) => `${num(inside)} to this site, ${num(outside)} to other sites`,
       way: 'A shortest way here from the start page:',
       linking: (shown, total) => (total > shown
         ? `${shown === 1 ? 'One' : `The first ${num(shown)}`} of the ${num(total)} pages that link here (all of them are in links.csv):`
         : shown === 1 ? 'The page that links here:' : 'Pages that link here:'),
+      redirecting: (shown, total) => (total > shown
+        ? `The first ${num(shown)} of the ${urls(total)} that redirect here (all of them are in pages.csv):`
+        : shown === 1 ? 'The URL that redirects here:' : 'URLs that redirect here:'),
       asImage: 'As an image',
       withTextHtml: (text) => `With the text “${text}”`,
       withNoText: 'With no text',

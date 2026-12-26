@@ -5,11 +5,18 @@ mod common;
 
 use std::collections::HashMap;
 use std::fs;
+use std::future::pending;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use common::{Reply, Site, html, serve};
+use crawlroad::checks::analyze;
+use crawlroad::config::Config;
+use crawlroad::crawler::crawl;
+use crawlroad::explanations::Lang;
+use crawlroad::report::write_files;
 use serde_json::Value;
+use url::Url;
 
 /// The folder of one test, inside `target`.
 fn folder(name: &str) -> PathBuf {
@@ -336,4 +343,61 @@ async fn files_do_not_have_passwords_nor_paths() {
     }
     let json: Value = serde_json::from_str(&files["crawl.json"]).unwrap();
     assert_eq!(json["crawl"]["settings"]["credentials"], true);
+}
+
+/// One crawl, written in two languages: only the report changes. The CSV
+/// files and `crawl.json` are data that other programs read.
+#[tokio::test]
+async fn the_data_does_not_depend_on_the_language() {
+    let site = small_site().await;
+    let cfg = Config::new(Url::parse(&site.url("/")).unwrap());
+    let crawl = crawl(cfg, pending(), |_| {}).await.unwrap();
+    let issues = analyze(&crawl);
+    let write = |name: &str, lang| {
+        let dir = folder(name);
+        let _ = fs::remove_dir_all(&dir);
+        write_files(&dir, &crawl, &issues, lang).unwrap();
+        move |file: &str| fs::read_to_string(dir.join(file)).unwrap()
+    };
+    let english = write("same-data-en", Lang::En);
+    let spanish = write("same-data-es", Lang::Es);
+    for file in ["pages.csv", "links.csv", "issues.csv", "crawl.json"] {
+        assert!(english(file) == spanish(file), "{file} is different");
+    }
+    assert_ne!(english("report.html"), spanish("report.html"));
+}
+
+#[tokio::test]
+async fn a_report_in_spanish() {
+    let site = small_site().await;
+    let (output, files) = crawl_to("spanish", &[&site.url("/"), "--lang", "es"]).await;
+    let report = &files["report.html"];
+    assert!(report.contains("<html lang=\"es\">"));
+    let data = data(report);
+
+    // The command writes this same report again. In crawl.json, which is the
+    // same in every language, it does not say which one.
+    let command = format!("crawlroad {} --output report", site.url("/"));
+    assert_eq!(data["command"], format!("{command} --lang es"));
+    let json: Value = serde_json::from_str(&files["crawl.json"]).unwrap();
+    assert_eq!(json["crawl"]["command"], command);
+
+    // The title of a rule, its explanation and what was found.
+    let rules = data["rules"].as_array().unwrap();
+    let broken = rules.iter().find(|rule| rule[0] == "broken-page").unwrap();
+    assert_eq!(broken[2], "URL interna que responde con un error 4xx o 5xx");
+    assert!(broken[5].as_str().unwrap().contains("redirige la URL"));
+    let found = data["issues"].as_array().unwrap();
+    assert!(
+        found
+            .iter()
+            .any(|issue| issue[2][0] == "responde 404; enlazada desde 1 página: "),
+        "{found:?}"
+    );
+
+    let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+    for words in ["URL rastreadas", "ERRORES", "Informe completo en"] {
+        assert!(printed.contains(words), "'{words}' not in: {printed}");
+    }
+    assert!(!printed.contains("ERRORS") && !printed.contains("linked from"));
 }

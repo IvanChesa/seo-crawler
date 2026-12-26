@@ -9,6 +9,33 @@ sitemap y no deberían, páginas que deberían estar y no están.
 
 [Read it in English](README.md).
 
+```
+$ crawlroad https://example.com --lang es
+
+Crawlroad 0.1.0  https://example.com/
+
+  URL rastreadas      312 en 9,4 s
+  Páginas HTML        287 (251 indexables)
+  Redirecciones (3xx) 14
+  Errores 4xx         3
+  Errores 5xx         0
+  Sin respuesta       0
+  Bloqueadas (robots) 2
+  robots.txt          200
+  Sitemap             1 archivo, 260 URL
+
+ERRORES
+     3  URL interna que responde con un error 4xx o 5xx  broken-page
+        https://example.com/old-offer  responde 404; enlazada desde 12 páginas, por ejemplo https://example.com/
+        …
+AVISOS
+     4  Cadena de redirecciones (dos o más saltos)  redirect-chain
+        http://example.com/blog  2 saltos: http://example.com/blog -> https://example.com/blog -> https://example.com/blog/
+        …
+
+7 errores, 31 avisos, 58 notas
+```
+
 ## Instalación
 
 ### Descargarlo
@@ -87,11 +114,11 @@ cargo install --locked --path .
 ## Uso
 
 ```sh
-# Rastrear una web y ver el resumen
-crawlroad https://example.com
+# Rastrear una web y ver el resumen en español
+crawlroad https://example.com --lang es
 
 # Guardarlo todo: un informe para leer y los datos en CSV y JSON
-crawlroad https://example.com --output informe
+crawlroad https://example.com --lang es --output informe
 
 # Comprobar también los enlaces externos
 crawlroad https://example.com --check-external
@@ -106,11 +133,15 @@ crawlroad https://example.com/blog/ --include '/blog/'
 crawlroad https://staging.example.com --fail-on error
 
 # ¿Qué significa esta regla y cómo se arregla?
-crawlroad explain broken-page
+crawlroad explain broken-page --lang es
 ```
 
-`crawlroad --help` muestra todas las opciones. La salida del programa está
-en inglés.
+`crawlroad --help` muestra todas las opciones.
+
+El programa habla en inglés si no le dices otra cosa. Con `--lang es` salen en
+español el resumen, el informe y `crawlroad explain`. Los datos (`crawl.json` y
+los CSV), `--help` y los mensajes de error están siempre en inglés, así los
+scripts funcionan igual con cualquier idioma.
 
 ### Qué se guarda con `--output`
 
@@ -119,7 +150,7 @@ en inglés.
 | `report.html`| (rastreo)    | el informe: una página para leer y para entregar |
 | `pages.csv`  | URL          | estado, destino de la redirección, clics desde el inicio, tiempo de respuesta, si es indexable y por qué no, título, descripción, h1, canonical, directivas de robots, número de palabras, enlaces que entran y salen… |
 | `links.csv`  | enlace       | origen, destino, texto del enlace, nofollow, estado del destino |
-| `issues.csv` | problema     | gravedad, regla, URL, detalle |
+| `issues.csv` | hallazgo     | gravedad, regla, URL, detalle |
 | `crawl.json` | (rastreo)    | los datos de los tres CSV en un solo archivo, con los ajustes del rastreo |
 
 ### El informe
@@ -128,51 +159,52 @@ en inglés.
 tenga que arreglar la web: funciona sin conexión, no carga nada de la red y se
 imprime bien.
 
-![Parte de arriba de un informe: la web rastreada, un resumen en una frase, cuántos errores, avisos y notas hay y las primeras filas del mapa de profundidad](docs/report.png)
+![Parte de arriba de un informe: la web rastreada, un resumen en una frase, cuántos errores, avisos y notas hay y las primeras filas del mapa de profundidad](docs/report.es.png)
 
 Tiene cuatro partes:
 
-- **Depth map** (mapa de profundidad): una marca por URL, en filas según los
+- **Mapa de profundidad**: una marca por URL, en filas según los
   clics que hay desde la página de inicio. Las marcas muestran qué respondió cada URL
   o qué hay que arreglar en ella.
-- **What to fix** (qué arreglar): las reglas que encontraron algo, primero los
+- **Qué arreglar**: las reglas que encontraron algo, primero los
   errores. Cada una dice qué significa, por qué importa, cómo se arregla y en
   qué URL está.
-- **All URLs** (todas las URL): una tabla para buscar, filtrar y ordenar.
+- **Todas las URL**: una tabla para buscar, filtrar y ordenar.
   Cualquier URL, aquí o en el mapa, abre una ficha con todo lo que se sabe de
-  ella: sus problemas, sus textos, el camino desde el inicio y las páginas que
+  ella: sus hallazgos, sus textos, el camino desde el inicio y las páginas que
   la enlazan.
-- **About this crawl** (sobre este rastreo): cuándo y cómo se hizo, qué quedó
+- **El rastreo**: cuándo y cómo se hizo, qué quedó
   fuera, los límites de las reglas y un comando que lo repite.
 
 El informe contiene las direcciones y los textos de la web, así que trátalo
 como a la propia web si es privada. No contiene el usuario ni la contraseña de
 una URL de inicio como `https://usuario:clave@example.com`, ni rutas de tu
-ordenador. De momento está en inglés.
+ordenador.
 
 ### Qué significa una regla
 
-Cada problema lleva el código de su regla, como `redirect-chain`.
+Cada hallazgo lleva el código de su regla, como `redirect-chain`.
 `crawlroad explain <REGLA>` dice qué significa, por qué importa y cómo se
-arregla, sin rastrear nada (de momento, en inglés):
+arregla, sin rastrear nada:
 
 ```
-$ crawlroad explain redirect-chain
+$ crawlroad explain redirect-chain --lang es
 
-Redirect chain (two or more hops)
-warning  redirect-chain
+Cadena de redirecciones (dos o más saltos)
+aviso  redirect-chain
 
-What it means
-  This URL redirects to another one that also redirects: it takes two or more
-  redirects to get to the end. Each chain is reported once, on its first URL.
+Qué significa
+  Esta URL redirige a otra que también redirige: hacen falta dos o más saltos
+  para llegar al final. Cada cadena aparece una sola vez, en su primera URL.
 
-Why it matters
-  Every redirect adds a wait before the page appears, and search engines may
-  give up on very long chains.
+Por qué importa
+  Cada salto retrasa la carga de la página, y los buscadores pueden abandonar
+  las cadenas muy largas.
 
-How to fix it
-  Redirect the first URL straight to the final one, and do the same with the
-  ones in between. Then update the links that still use the old addresses.
+Cómo se arregla
+  Redirige la primera URL directamente a la final y haz lo mismo con las
+  intermedias. Después, actualiza los enlaces que siguen usando las
+  direcciones antiguas.
 ```
 
 `crawlroad explain`, sin regla, las muestra todas. Con un código que no

@@ -276,6 +276,7 @@ input[type="search"], select {
 .urls .col-title > .sub { padding-top: .14rem; } /* its smaller first line sits on the row's baseline */
 .c-url { width: 29%; } .c-status { width: 6.25rem; } .c-depth { width: 4.75rem; } .c-index { width: 7.5rem; }
 .c-issues { width: 8rem; } .c-ms { width: 5rem; } .c-inl { width: 5.5rem; }
+:lang(es) .c-status { width: 8rem; } /* "sin respuesta" */
 .st, .iss { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
 .iss { margin-right: .6rem; }
 .iss:last-child { margin-right: 0; }
@@ -327,8 +328,8 @@ input[type="search"], select {
 .sheet-list li { padding: .3rem 0; border-bottom: 1px solid var(--hair); }
 .sheet-list .detail { display: block; font-size: .875rem; }
 .trail { list-style: none; margin: 0; padding: 0; }
-.trail li { display: grid; grid-template-columns: 2.1rem minmax(0, 1fr); gap: 0 .5rem; padding: .2rem 0; }
-.trail li > span { color: var(--ink-2); text-align: right; }
+.trail li { display: grid; grid-template-columns: 2.1rem minmax(0, 1fr); gap: 0 .5rem; align-items: baseline; padding: .2rem 0; }
+.trail li > span:first-child { color: var(--ink-2); text-align: right; } /* the number of the step */
 .sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem 1.25rem; border-top: 2px solid var(--line); }
 .sheet-mid { display: grid; justify-items: center; gap: .1rem; min-width: 0; font-size: .875rem; text-align: center; }
 .sheet-mid p { margin: 0; color: var(--ink-2); }
@@ -390,6 +391,7 @@ input[type="search"], select {
 @container (max-width: 52rem) {
   .c-depth, .c-index, .c-title, .urls .col-depth, .urls .col-index, .urls .col-title { display: none; }
   .c-url { width: auto; } .c-status { width: 6.6rem; } .c-issues { width: 4.9rem; }
+  :lang(es) .c-status { width: 6.9rem; } :lang(es) .urls .st { white-space: normal; }
   .urls .only-narrow { display: block; }
   .iss { display: flex; margin-right: 0; }
 }

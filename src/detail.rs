@@ -4,8 +4,12 @@
 //! [`Detail`] is the finding as data. [`Detail::parts`] says it as a phrase
 //! in one language, keeping apart what we say, the URLs it names and the
 //! words taken from the page, so that a report can link the first and mark
-//! the second. To add a language, write its phrases next to [`english`].
+//! the second. To add a language, write its phrases next to [`english`]: from
+//! the data, not from the English phrase.
+//!
+//! [`failure`] says why a request failed, which the crawler records in English.
 
+use std::borrow::Cow;
 use std::fmt;
 
 use serde::Serialize;
@@ -128,20 +132,26 @@ impl Detail {
     pub fn parts(&self, lang: Lang) -> Vec<Part<'_>> {
         match lang {
             Lang::En => english(self),
+            Lang::Es => spanish(self),
         }
+    }
+
+    /// The whole phrase as plain text.
+    pub fn phrase(&self, lang: Lang) -> String {
+        self.parts(lang)
+            .iter()
+            .map(|part| match part {
+                Part::Text(text) => text.as_str(),
+                Part::Url(text) | Part::Quote(text) => text,
+            })
+            .collect()
     }
 }
 
 /// The phrase in English: the `detail` of `issues.csv` and `crawl.json`.
 impl fmt::Display for Detail {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for part in self.parts(Lang::En) {
-            match part {
-                Part::Text(text) => f.write_str(&text)?,
-                Part::Url(text) | Part::Quote(text) => f.write_str(text)?,
-            }
-        }
-        Ok(())
+        f.write_str(&self.phrase(Lang::En))
     }
 }
 
@@ -264,6 +274,215 @@ fn english(detail: &Detail) -> Vec<Part<'_>> {
             parts.extend(joined(tried, ", "));
             parts
         }
+    }
+}
+
+/// `n` and the word that goes with it.
+fn cantidad(n: usize, one: &str, many: &str) -> String {
+    format!("{} {}", Lang::Es.number(n), if n == 1 { one } else { many })
+}
+
+fn spanish(detail: &Detail) -> Vec<Part<'_>> {
+    let text = |text: String| vec![Part::Text(text)];
+    let answered = |answer: &Answer| match (answer.status, &answer.error) {
+        (Some(status), _) => format!("responde {status}"),
+        (None, Some(error)) => format!("no responde: {}", failure(error, Lang::Es)),
+        (None, None) if answer.blocked_by_robots => "bloqueada por robots.txt".into(),
+        (None, None) => "no se ha pedido".into(),
+    };
+    // With a single page there is no example to give: it is that one.
+    let linked = |from: &LinkedFrom| match from.pages {
+        1 => "enlazada desde 1 página: ".into(),
+        n => format!(
+            "enlazada desde {} páginas, por ejemplo ",
+            Lang::Es.number(n)
+        ),
+    };
+
+    match detail {
+        Detail::None => Vec::new(),
+        Detail::Answer {
+            answer,
+            redirect_to,
+            linked_from,
+        } => {
+            let mut parts = match (redirect_to, answer.status) {
+                (Some(target), Some(status)) => vec![
+                    Part::Text(format!("redirige ({status}) a ")),
+                    Part::Url(target),
+                ],
+                _ => text(answered(answer)),
+            };
+            if let Some(from) = linked_from {
+                let linked = format!("; {}", linked(from));
+                match parts.last_mut() {
+                    Some(Part::Text(said)) => said.push_str(&linked),
+                    _ => parts.push(Part::Text(linked)),
+                }
+                parts.push(Part::Url(&from.example));
+            }
+            parts
+        }
+        Detail::Linked { linked_from } => vec![
+            Part::Text(linked(linked_from)),
+            Part::Url(&linked_from.example),
+        ],
+        Detail::RedirectLoop { redirect_path } => joined(redirect_path, " -> "),
+        Detail::RedirectChain {
+            hops,
+            redirect_path,
+        } => {
+            let mut parts = text(format!("{}: ", cantidad(*hops, "salto", "saltos")));
+            parts.extend(joined(redirect_path, " -> "));
+            parts
+        }
+        Detail::Canonical { canonical } => {
+            vec![Part::Text("su canonical es ".into()), Part::Url(canonical)]
+        }
+        Detail::BrokenCanonical {
+            canonical,
+            canonical_answer,
+        } => vec![
+            Part::Text("su canonical es ".into()),
+            Part::Url(canonical),
+            Part::Text(match answered(canonical_answer) {
+                said if canonical_answer.blocked_by_robots => format!(", {said}"),
+                said => format!(", que {said}"),
+            }),
+        ],
+        Detail::Length {
+            characters,
+            text: None,
+        } => text(cantidad(*characters, "carácter", "caracteres")),
+        Detail::Length {
+            characters,
+            text: Some(quote),
+        } => vec![
+            Part::Text(format!(
+                "{}: ",
+                cantidad(*characters, "carácter", "caracteres")
+            )),
+            Part::Quote(quote),
+        ],
+        Detail::Repeated { tag, count } => text(match tag {
+            Tag::Title => cantidad(*count, "etiqueta <title>", "etiquetas <title>"),
+            Tag::Description => cantidad(*count, "meta description", "meta descriptions"),
+            Tag::Canonical => cantidad(*count, "etiqueta canonical", "etiquetas canonical"),
+            Tag::H1 => cantidad(*count, "etiqueta <h1>", "etiquetas <h1>"),
+        }),
+        Detail::Shared {
+            other_pages,
+            example,
+        } => vec![
+            Part::Text(match other_pages {
+                1 => "también en otra página: ".into(),
+                n => format!(
+                    "también en otras {} páginas, por ejemplo ",
+                    Lang::Es.number(*n)
+                ),
+            }),
+            Part::Url(example),
+        ],
+        Detail::ImagesMissingAlt {
+            images_missing_alt,
+            image_count,
+        } => text(format!(
+            "{} de {}",
+            Lang::Es.number(*images_missing_alt),
+            cantidad(*image_count, "imagen", "imágenes")
+        )),
+        Detail::MixedContent { mixed_content } => text(cantidad(
+            *mixed_content,
+            "recurso por HTTP",
+            "recursos por HTTP",
+        )),
+        Detail::Slow { response_ms } => text(format!("{} ms", Lang::Es.number(*response_ms))),
+        Detail::Deep { depth } => text(format!(
+            "a {} de la página de inicio",
+            cantidad(*depth as usize, "clic", "clics")
+        )),
+        Detail::NoSitemap { tried } => {
+            let mut parts = text("se ha buscado en ".into());
+            parts.extend(joined(tried, ", "));
+            parts
+        }
+    }
+}
+
+/// Why a request failed, as [`crate::crawler::describe_error`] recorded it,
+/// in `lang`.
+///
+/// What it recorded is a kind, in English, and the cause that the system or a
+/// library gave, in whatever language they speak. The usual causes are told
+/// here in our own words; any other is quoted as it came, because it may be
+/// the only clue there is.
+pub fn failure(error: &str, lang: Lang) -> Cow<'_, str> {
+    match lang {
+        Lang::En => Cow::Borrowed(error),
+        Lang::Es => Cow::Owned(failure_in_spanish(error)),
+    }
+}
+
+fn failure_in_spanish(error: &str) -> String {
+    let (kind, cause) = error.split_once(": ").unwrap_or((error, ""));
+    let said = match kind {
+        "timed out" => "se agotó el tiempo de espera",
+        "connection failed" => "falló la conexión",
+        "redirect failed" => "falló la redirección",
+        "bad response body" => "la respuesta llegó incompleta o dañada",
+        "request failed" => "falló la petición",
+        // Not one of ours: a message we know nothing about.
+        _ => return format!("falló la petición («{error}»)"),
+    };
+    if cause.is_empty() {
+        return said.into();
+    }
+    // The number of the error does not depend on the language of the system.
+    let code: Option<i64> = cause
+        .rsplit_once("(os error ")
+        .and_then(|(_, rest)| rest.split(')').next()?.parse().ok());
+    let lower = cause.to_ascii_lowercase();
+    let says = |words: &[&str]| words.iter().any(|word| lower.contains(word));
+    let known = match code {
+        // Linux, macOS, Windows.
+        Some(111 | 61 | 10061) => Some("el servidor rechazó la conexión"),
+        Some(104 | 54 | 10054) => Some("el servidor cortó la conexión"),
+        Some(110 | 60 | 10060) => Some("el servidor no contestó"),
+        Some(11001 | 11002 | 11004) => Some("no se encontró el dominio"),
+        // Schannel, the TLS of Windows: SEC_E_CERT_EXPIRED,
+        // SEC_E_UNTRUSTED_ROOT and SEC_E_WRONG_PRINCIPAL, and the CERT_E_*
+        // that mean the same.
+        Some(-2146893016 | -2146762495) => Some("el certificado ha caducado"),
+        Some(-2146893019 | -2146762487) => Some("el certificado no es de confianza"),
+        Some(-2146893022 | -2146762481) => Some("el certificado es de otro dominio"),
+        _ if says(&[
+            "failed to lookup address",
+            "name or service not known",
+            "nodename nor servname",
+            "no address associated",
+        ]) =>
+        {
+            Some("no se encontró el dominio")
+        }
+        _ if says(&["connection closed before message completed"]) => {
+            Some("el servidor cerró la conexión")
+        }
+        // rustls, the TLS of Linux and macOS.
+        _ if says(&["invalid peer certificate"]) => Some(if says(&["expired"]) {
+            "el certificado ha caducado"
+        } else if says(&["notvalidforname", "not valid for name"]) {
+            "el certificado es de otro dominio"
+        } else if says(&["unknownissuer"]) {
+            "el certificado no es de confianza"
+        } else {
+            "el certificado no es válido"
+        }),
+        _ => None,
+    };
+    match known {
+        // The cause says it all, and better.
+        Some(known) => known.into(),
+        None => format!("{said} («{cause}»)"),
     }
 }
 
@@ -476,6 +695,202 @@ mod tests {
         ] {
             assert_eq!(detail.to_string(), phrase);
             assert_eq!(serde_json::to_value(&detail).unwrap(), json, "{phrase}");
+        }
+    }
+
+    /// Written from the data: with a single page there is no "for example",
+    /// and singulars and plurals agree.
+    #[test]
+    fn every_detail_in_spanish() {
+        let path = || vec!["https://a.com/1".into(), "https://a.com/2".into()];
+        let blocked = || Answer {
+            blocked_by_robots: true,
+            ..answer(None, None)
+        };
+        let answered = |answer, redirect_to: Option<&str>, linked_from| Detail::Answer {
+            answer,
+            redirect_to: redirect_to.map(String::from),
+            linked_from,
+        };
+        let length = |characters, text: Option<&str>| Detail::Length {
+            characters,
+            text: text.map(String::from),
+        };
+        let repeated = |tag, count| Detail::Repeated { tag, count };
+        let shared = |other_pages| Detail::Shared {
+            other_pages,
+            example: "https://a.com/b".into(),
+        };
+        let canonical = |canonical_answer| Detail::BrokenCanonical {
+            canonical: "https://a.com/x".into(),
+            canonical_answer,
+        };
+        for (detail, phrase) in [
+            (Detail::None, ""),
+            (
+                answered(answer(Some(404), None), None, None),
+                "responde 404",
+            ),
+            (
+                answered(answer(Some(404), None), None, Some(from(1))),
+                "responde 404; enlazada desde 1 página: https://a.com/",
+            ),
+            (
+                answered(answer(Some(404), None), None, Some(from(12_000))),
+                "responde 404; enlazada desde 12.000 páginas, por ejemplo https://a.com/",
+            ),
+            (
+                answered(answer(None, Some("timed out")), None, Some(from(2))),
+                "no responde: se agotó el tiempo de espera; enlazada desde 2 páginas, \
+                 por ejemplo https://a.com/",
+            ),
+            (
+                answered(
+                    answer(Some(301), None),
+                    Some("https://a.com/new"),
+                    Some(from(1)),
+                ),
+                "redirige (301) a https://a.com/new; enlazada desde 1 página: https://a.com/",
+            ),
+            (
+                answered(answer(Some(302), None), Some("https://a.com/new"), None),
+                "redirige (302) a https://a.com/new",
+            ),
+            (answered(blocked(), None, None), "bloqueada por robots.txt"),
+            (answered(answer(None, None), None, None), "no se ha pedido"),
+            (
+                Detail::Linked {
+                    linked_from: from(3),
+                },
+                "enlazada desde 3 páginas, por ejemplo https://a.com/",
+            ),
+            (
+                Detail::RedirectLoop {
+                    redirect_path: path(),
+                },
+                "https://a.com/1 -> https://a.com/2",
+            ),
+            (
+                Detail::RedirectChain {
+                    hops: 2,
+                    redirect_path: path(),
+                },
+                "2 saltos: https://a.com/1 -> https://a.com/2",
+            ),
+            (
+                Detail::Canonical {
+                    canonical: "https://a.com/".into(),
+                },
+                "su canonical es https://a.com/",
+            ),
+            (
+                canonical(answer(Some(404), None)),
+                "su canonical es https://a.com/x, que responde 404",
+            ),
+            (
+                canonical(answer(None, Some("timed out"))),
+                "su canonical es https://a.com/x, que no responde: se agotó el tiempo de espera",
+            ),
+            (
+                canonical(blocked()),
+                "su canonical es https://a.com/x, bloqueada por robots.txt",
+            ),
+            (
+                canonical(answer(None, None)),
+                "su canonical es https://a.com/x, que no se ha pedido",
+            ),
+            (length(1, Some("A")), "1 carácter: A"),
+            (length(5, Some("Title")), "5 caracteres: Title"),
+            (length(200, None), "200 caracteres"),
+            (repeated(Tag::Title, 2), "2 etiquetas <title>"),
+            (repeated(Tag::Description, 2), "2 meta descriptions"),
+            (repeated(Tag::Canonical, 3), "3 etiquetas canonical"),
+            (repeated(Tag::H1, 2), "2 etiquetas <h1>"),
+            (shared(1), "también en otra página: https://a.com/b"),
+            (
+                shared(4),
+                "también en otras 4 páginas, por ejemplo https://a.com/b",
+            ),
+            (
+                Detail::ImagesMissingAlt {
+                    images_missing_alt: 1,
+                    image_count: 1,
+                },
+                "1 de 1 imagen",
+            ),
+            (
+                Detail::ImagesMissingAlt {
+                    images_missing_alt: 2,
+                    image_count: 7,
+                },
+                "2 de 7 imágenes",
+            ),
+            (
+                Detail::MixedContent { mixed_content: 1 },
+                "1 recurso por HTTP",
+            ),
+            (
+                Detail::MixedContent { mixed_content: 2 },
+                "2 recursos por HTTP",
+            ),
+            (Detail::Slow { response_ms: 2400 }, "2400 ms"),
+            (
+                Detail::Slow {
+                    response_ms: 12_400,
+                },
+                "12.400 ms",
+            ),
+            (
+                Detail::Deep { depth: 6 },
+                "a 6 clics de la página de inicio",
+            ),
+            (
+                Detail::NoSitemap { tried: path() },
+                "se ha buscado en https://a.com/1, https://a.com/2",
+            ),
+        ] {
+            assert_eq!(detail.phrase(Lang::Es), phrase);
+        }
+    }
+
+    #[test]
+    fn failures_in_spanish() {
+        for (error, said) in [
+            ("timed out", "se agotó el tiempo de espera"),
+            (
+                "connection failed: Connection refused (os error 111)",
+                "el servidor rechazó la conexión",
+            ),
+            // The same thing on a Windows in another language.
+            (
+                "connection failed: Es konnte keine Verbindung hergestellt werden (os error 10061)",
+                "el servidor rechazó la conexión",
+            ),
+            (
+                "connection failed: failed to lookup address information: Name or service not known",
+                "no se encontró el dominio",
+            ),
+            (
+                "connection failed: invalid peer certificate: certificate expired: verification time…",
+                "el certificado ha caducado",
+            ),
+            (
+                "connection failed: invalid peer certificate: UnknownIssuer",
+                "el certificado no es de confianza",
+            ),
+            (
+                "request failed: connection closed before message completed",
+                "el servidor cerró la conexión",
+            ),
+            // What is not known is not hidden.
+            (
+                "bad response body: corrupt deflate stream",
+                "la respuesta llegó incompleta o dañada («corrupt deflate stream»)",
+            ),
+            ("something new", "falló la petición («something new»)"),
+        ] {
+            assert_eq!(failure(error, Lang::Es), said);
+            assert_eq!(failure(error, Lang::En), error);
         }
     }
 

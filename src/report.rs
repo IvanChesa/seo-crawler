@@ -10,11 +10,14 @@ use anyhow::{Context, Result};
 use serde::Serialize;
 
 use crate::checks::{Issue, RULES, Rule, Severity};
-use crate::explanations::{Explanation, Lang, explanation_for};
+use crate::explanations::{Lang, explanation_for, title_for};
 use crate::model::CrawlResult;
 use crate::{BRAND, NAME};
 
 mod html;
+mod screen;
+
+use screen::Words;
 
 #[derive(Debug, Default, Serialize)]
 pub struct Summary {
@@ -77,11 +80,7 @@ impl Summary {
 const BOLD: Style = Style::new().bold();
 const DIM: Style = Style::new().dimmed();
 
-const HEADINGS: [(Severity, &str); 3] = [
-    (Severity::Error, "ERRORS"),
-    (Severity::Warning, "WARNINGS"),
-    (Severity::Notice, "NOTICES"),
-];
+const SEVERITIES: [Severity; 3] = [Severity::Error, Severity::Warning, Severity::Notice];
 
 fn severity_style(severity: Severity) -> Style {
     let color = match severity {
@@ -92,28 +91,30 @@ fn severity_style(severity: Severity) -> Style {
     Style::new().bold().fg_color(Some(color.into()))
 }
 
-fn count(n: usize, singular: &str) -> String {
-    if n == 1 {
-        format!("1 {singular}")
-    } else {
-        format!("{n} {singular}s")
-    }
-}
-
 /// Print the result of the crawl. Up to `examples` URLs are shown per rule.
-pub fn print_summary(crawl: &CrawlResult, issues: &[Issue], examples: usize) {
+pub fn print_summary(crawl: &CrawlResult, issues: &[Issue], examples: usize, lang: Lang) {
     let mut out = anstream::stdout().lock();
     // A closed pipe (`crawlroad … | head`) is not worth a panic.
-    let _ = write_summary(&mut out, crawl, issues, examples);
+    let _ = write_summary(&mut out, crawl, issues, examples, lang);
 }
+
+/// Print where the files are or, without a folder, how to get them.
+pub fn print_output(dir: Option<&Path>, lang: Lang) {
+    let _ = writeln!(anstream::stdout().lock(), "{}", screen::output(dir, lang));
+}
+
+pub use screen::progress;
 
 fn write_summary(
     out: &mut impl Write,
     crawl: &CrawlResult,
     issues: &[Issue],
     examples: usize,
+    lang: Lang,
 ) -> std::io::Result<()> {
     let s = Summary::new(crawl, issues);
+    let words = Words::of(lang);
+    let num = |n: usize| lang.number(n);
     let row =
         |out: &mut dyn Write, label: &str, value: String| writeln!(out, "  {label:<20}{value}");
 
@@ -125,35 +126,36 @@ fn write_summary(
         crawl.seed
     )?;
     writeln!(out)?;
+    let seconds = lang.decimal(format!("{:.1}", crawl.duration.as_secs_f64()));
     row(
         out,
-        "URLs crawled",
+        words.urls_crawled,
+        format!("{} {} {seconds} s", num(s.internal_urls), words.in_time),
+    )?;
+    row(
+        out,
+        words.html_pages,
         format!(
-            "{} in {:.1} s",
-            s.internal_urls,
-            crawl.duration.as_secs_f64()
+            "{} ({})",
+            num(s.html_pages),
+            words.indexable.count(s.indexable_pages, lang)
         ),
     )?;
-    row(
-        out,
-        "HTML pages",
-        format!("{} ({} indexable)", s.html_pages, s.indexable_pages),
-    )?;
-    row(out, "Redirects (3xx)", s.redirects.to_string())?;
-    row(out, "Client errors (4xx)", s.client_errors.to_string())?;
-    row(out, "Server errors (5xx)", s.server_errors.to_string())?;
-    row(out, "Failed requests", s.failed_requests.to_string())?;
-    row(out, "Blocked by robots", s.blocked_by_robots.to_string())?;
+    row(out, words.redirects, num(s.redirects))?;
+    row(out, words.client_errors, num(s.client_errors))?;
+    row(out, words.server_errors, num(s.server_errors))?;
+    row(out, words.failed_requests, num(s.failed_requests))?;
+    row(out, words.blocked, num(s.blocked_by_robots))?;
     if s.external_urls_checked > 0 {
-        row(out, "External URLs", s.external_urls_checked.to_string())?;
+        row(out, words.external_urls, num(s.external_urls_checked))?;
     }
     if let Some(robots) = &crawl.robots {
         let mut text = match robots.status {
             Some(status) => status.to_string(),
-            None => "could not be fetched".into(),
+            None => words.robots_failed.into(),
         };
         if let Some(delay) = robots.crawl_delay_secs {
-            text.push_str(&format!(" (asks for {delay} s between requests)"));
+            text.push_str(&screen::crawl_delay(&lang.decimal(delay.to_string()), lang));
         }
         row(out, "robots.txt", text)?;
     }
@@ -164,28 +166,22 @@ fn write_summary(
             .filter(|f| f.status == Some(200))
             .count();
         let text = if found == 0 {
-            "not found".to_string()
+            words.no_sitemap.to_string()
         } else {
             format!(
                 "{}, {}",
-                count(found, "file"),
-                count(crawl.sitemap_urls, "URL")
+                words.files.count(found, lang),
+                words.urls.count(crawl.sitemap_urls, lang)
             )
         };
         row(out, "Sitemap", text)?;
     }
 
     if crawl.interrupted {
-        writeln!(
-            out,
-            "\n  Stopped before the end: the figures below are partial."
-        )?;
+        writeln!(out, "\n  {}", words.interrupted)?;
     }
     if crawl.truncated {
-        writeln!(
-            out,
-            "\n  The page limit was reached: raise --max-pages to crawl the whole site."
-        )?;
+        writeln!(out, "\n  {}", words.truncated)?;
     }
 
     let mut by_code: HashMap<&str, Vec<&Issue>> = HashMap::new();
@@ -193,7 +189,7 @@ fn write_summary(
         by_code.entry(issue.code).or_default().push(issue);
     }
 
-    for (severity, heading) in HEADINGS {
+    for severity in SEVERITIES {
         let rules: Vec<_> = RULES
             .iter()
             .filter(|rule| rule.severity == severity && by_code.contains_key(rule.code))
@@ -202,28 +198,29 @@ fn write_summary(
             continue;
         }
         let style = severity_style(severity);
-        writeln!(out, "\n{style}{heading}{style:#}")?;
+        writeln!(out, "\n{style}{}{style:#}", words.heading(severity))?;
         for rule in rules {
             let found = &by_code[rule.code];
             writeln!(
                 out,
                 "  {style}{:>4}{style:#}  {}  {DIM}{}{DIM:#}",
-                found.len(),
-                rule.title,
+                num(found.len()),
+                title_for(rule, lang),
                 rule.code
             )?;
             for issue in found.iter().take(examples) {
-                if issue.detail.is_empty() {
+                let detail = issue.data.phrase(lang);
+                if detail.is_empty() {
                     writeln!(out, "        {}", issue.url)?;
                 } else {
-                    writeln!(out, "        {}  {DIM}{}{DIM:#}", issue.url, issue.detail)?;
+                    writeln!(out, "        {}  {DIM}{detail}{DIM:#}", issue.url)?;
                 }
             }
             if found.len() > examples && examples > 0 {
                 writeln!(
                     out,
-                    "        {DIM}… and {} more{DIM:#}",
-                    found.len() - examples
+                    "        {DIM}… {}{DIM:#}",
+                    screen::and_more(found.len() - examples, lang)
                 )?;
             }
         }
@@ -231,65 +228,62 @@ fn write_summary(
 
     writeln!(out)?;
     if issues.is_empty() {
-        writeln!(out, "{BOLD}No issues found.{BOLD:#}")?;
+        writeln!(out, "{BOLD}{}{BOLD:#}", words.no_issues)?;
     } else {
         writeln!(
             out,
             "{BOLD}{}, {}, {}{BOLD:#}",
-            count(s.errors, "error"),
-            count(s.warnings, "warning"),
-            count(s.notices, "notice")
+            words.errors.count(s.errors, lang),
+            words.warnings.count(s.warnings, lang),
+            words.notices.count(s.notices, lang)
         )?;
     }
     Ok(())
 }
 
 /// Print every rule, grouped by severity: `crawlroad explain`.
-pub fn print_rules() {
-    let _ = write_rules(&mut anstream::stdout().lock());
+pub fn print_rules(lang: Lang) {
+    let _ = write_rules(&mut anstream::stdout().lock(), lang);
 }
 
-fn write_rules(out: &mut impl Write) -> std::io::Result<()> {
+fn write_rules(out: &mut impl Write, lang: Lang) -> std::io::Result<()> {
     let width = RULES.iter().map(|rule| rule.code.len()).max().unwrap_or(0);
-    for (severity, heading) in HEADINGS {
+    for severity in SEVERITIES {
         let style = severity_style(severity);
-        writeln!(out, "\n{style}{heading}{style:#}")?;
+        writeln!(
+            out,
+            "\n{style}{}{style:#}",
+            Words::of(lang).heading(severity)
+        )?;
         for rule in RULES.iter().filter(|rule| rule.severity == severity) {
-            writeln!(out, "  {:<width$}  {}", rule.code, rule.title)?;
+            writeln!(out, "  {:<width$}  {}", rule.code, title_for(rule, lang))?;
         }
     }
-    writeln!(
-        out,
-        "\nRun '{NAME} explain <RULE>' to see what one means and how to fix it."
-    )
+    writeln!(out, "\n{}", screen::explain_hint(lang))
 }
 
 /// Print what a rule means, why it matters and how to fix it:
 /// `crawlroad explain <RULE>`.
 pub fn print_explanation(rule: &Rule, lang: Lang) {
-    if let Some(explanation) = explanation_for(rule.code, lang) {
-        let _ = write_explanation(&mut anstream::stdout().lock(), rule, explanation);
-    }
+    let _ = write_explanation(&mut anstream::stdout().lock(), rule, lang);
 }
 
-fn write_explanation(
-    out: &mut impl Write,
-    rule: &Rule,
-    explanation: &Explanation,
-) -> std::io::Result<()> {
+fn write_explanation(out: &mut impl Write, rule: &Rule, lang: Lang) -> std::io::Result<()> {
     const WIDTH: usize = 76;
+    let words = Words::of(lang);
+    let explanation = explanation_for(rule.code, lang).expect("every rule is explained");
     let style = severity_style(rule.severity);
-    writeln!(out, "\n{BOLD}{}{BOLD:#}", rule.title)?;
+    writeln!(out, "\n{BOLD}{}{BOLD:#}", title_for(rule, lang))?;
     writeln!(
         out,
         "{style}{}{style:#}  {DIM}{}{DIM:#}",
-        rule.severity.as_str(),
+        words.severity(rule.severity),
         rule.code
     )?;
     for (heading, text) in [
-        ("What it means", explanation.meaning),
-        ("Why it matters", explanation.why),
-        ("How to fix it", explanation.fix),
+        (words.meaning, explanation.meaning),
+        (words.why, explanation.why),
+        (words.fix, explanation.fix),
     ] {
         writeln!(out, "\n{BOLD}{heading}{BOLD:#}")?;
         for line in wrap(text, WIDTH) {
@@ -346,7 +340,8 @@ struct JsonReport<'a> {
 }
 
 /// Write `report.html` (in `lang`), `pages.csv`, `links.csv`, `issues.csv`
-/// and `crawl.json` to `dir`.
+/// and `crawl.json` to `dir`. The last four are data: they are the same
+/// whatever the language.
 pub fn write_files(dir: &Path, crawl: &CrawlResult, issues: &[Issue], lang: Lang) -> Result<()> {
     fs::create_dir_all(dir).with_context(|| format!("could not create {}", dir.display()))?;
 

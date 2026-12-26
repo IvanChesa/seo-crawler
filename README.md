@@ -133,9 +133,17 @@ crawlroad https://staging.example.com --fail-on error
 
 # What does this rule mean, and how do I fix it?
 crawlroad explain broken-page
+
+# The summary and the report in Spanish
+crawlroad https://example.com --output report --lang es
 ```
 
 Run `crawlroad --help` for every option.
+
+`--lang es` puts in Spanish what is there to be read: the summary, the report
+and `crawlroad explain`. The data (`crawl.json` and the CSV files), `--help` and
+the error messages are always in English, so scripts work the same with any
+language.
 
 ### What you get with `--output`
 
@@ -169,7 +177,7 @@ It has four parts:
 The report has the addresses and texts of the site, so treat it like the site
 itself if that is private. It does not have the user name and password of a
 start URL such as `https://user:password@example.com`, nor any path of your
-computer. The report is in English.
+computer. It is in English, or in Spanish with `--lang es`.
 
 ### What a rule means
 

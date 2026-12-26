@@ -613,6 +613,10 @@ function hops(p) {
     + (loop ? `<p>${TEXT.sheet.loop}</p>` : '');
 }
 
+/** The URLs that redirect to one that no page links to: the way it was reached. */
+const REDIRECTING_MAX = 12;
+const redirectingTo = (p) => (p.n ? [] : R.pages.filter((q) => q.r === p.i && q !== p));
+
 function sheetBody(p) {
   const h = p.h, W = TEXT.sheet;
   const facts = (rows) => `<dl class="facts">${rows.filter((r) => r && r[1] !== '' && r[1] != null).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
@@ -667,9 +671,10 @@ function sheetBody(p) {
     ]));
   }
 
+  const redirecting = redirectingTo(p);
   out.push(`<h2>${W.links}</h2>`, facts([
     !p.x && [W.clicks, p.d ?? W.notLinked],
-    [W.linkedFrom, W.pages(p.n ?? 0)],
+    [W.linkedFrom, redirecting.length ? W.onlyRedirected : W.pages(p.n ?? 0)],
     h && [W.linksOut, W.linksOutValue(h.li ?? 0, h.le ?? 0)],
   ]));
   const way = [];
@@ -677,6 +682,11 @@ function sheetBody(p) {
   if (way.length) {
     out.push(`<p>${W.way}</p>`,
       `<ol class="trail">${[...way, p].map((q) => `<li><span>${q.d ?? ''}</span>${q === p ? `<b class="u">${esc(p.path)}</b>` : urlButton(q.i)}</li>`).join('')}</ol>`);
+  }
+  if (redirecting.length) {
+    const first = redirecting.slice(0, REDIRECTING_MAX);
+    out.push(`<p>${W.redirecting(first.length, redirecting.length)}</p>`,
+      `<ul class="sheet-list">${first.map((q) => `<li>${urlButton(q.i)}<span class="detail">${esc(statusText(q))}</span></li>`).join('')}</ul>`);
   }
   if (p.in?.length) {
     out.push(`<p>${W.linking(p.in.length, p.n)}</p>`,

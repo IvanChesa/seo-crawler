@@ -33,13 +33,14 @@ A few things to know before you start:
 - **The code has three stages.** `crawler` records what is there, `checks`
   decides what is wrong, `report` prints and writes it. A new check is a row
   in `RULES`, its logic, its test and its explanation (what it means, why it
-  matters, how to fix it) in `src/explanations/`.
+  matters, how to fix it) in `src/explanations/`, in English and in Spanish.
 - **Some things are a public interface**: rule codes, CSV columns, the
   structure of `crawl.json` and the exit codes. Say so clearly if you need to
   change one.
 - **No new dependencies that compile C**, and only licences compatible with
   MIT.
-- **`README.md` and `README.es.md` change together.** If you do not write
+- **`README.md` and `README.es.md` change together**, and so do the texts of the
+  report, `en.js` and `es.js` in `src/report/assets/`. If you do not write
   Spanish, say so in the pull request and it will be translated.
 - **Do not test against other people's sites.** Use the local test site or
   your own.
