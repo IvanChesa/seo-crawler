@@ -25,6 +25,10 @@ a public interface: any change to them is listed here.
 - `crawl.json`: `data` in each issue, with the facts behind `detail` (status,
   lengths, URLs…) as separate fields. The `detail` sentence is the same as
   before.
+- `--lang es`: the summary, the report and `crawlroad explain` in Spanish.
+  English is still the default. `crawl.json` and the CSV files are the same in
+  both languages, `crawl.command` included; `--help` and the error messages stay
+  in English.
 
 ### Changed
 
@@ -43,6 +47,10 @@ a public interface: any change to them is listed here.
 - When the start URL has a user name and a password
   (`https://user:password@example.com`), they no longer appear on screen nor in
   any file. They are sent only to that site.
+- In the report, the steps of a redirect are no longer pushed to the right in
+  the sheet of a URL.
+- In the report, the sheet of a URL that is only reached through a redirect says
+  so and lists the URLs that redirect to it, instead of "0 pages".
 
 ## [0.1.0] - 2026-12-23
 

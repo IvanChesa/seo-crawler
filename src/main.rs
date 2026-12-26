@@ -4,6 +4,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Parser, Subcommand, ValueEnum};
 use regex::Regex;
 use url::Url;
@@ -95,6 +96,11 @@ struct Cli {
     /// Do not show progress while crawling
     #[arg(short, long)]
     quiet: bool,
+
+    /// Language of report.html and of the summary. The CSV files and
+    /// crawl.json do not change
+    #[arg(long, value_parser = lang_parser(), default_value = "en", value_name = "LANG")]
+    lang: Lang,
 }
 
 #[derive(Subcommand, Debug)]
@@ -103,7 +109,16 @@ enum Command {
     Explain {
         /// Code of the rule, e.g. broken-page. Without it, list every rule
         rule: Option<String>,
+
+        /// Language of the explanation
+        #[arg(long, value_parser = lang_parser(), default_value = "en", value_name = "LANG")]
+        lang: Lang,
     },
+}
+
+fn lang_parser() -> impl TypedValueParser<Value = Lang> {
+    PossibleValuesParser::new(Lang::ALL.iter().map(|lang| lang.code()))
+        .map(|code| Lang::from_code(&code).expect("only the codes of Lang::ALL are accepted"))
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -138,7 +153,7 @@ fn parse_seed(input: &str) -> Result<Url> {
 }
 
 /// One line that keeps rewriting itself while the crawl runs.
-fn progress_line(progress: &Progress) -> String {
+fn progress_line(progress: &Progress, lang: Lang) -> String {
     const WIDTH: usize = 78;
     let status = match (progress.page.status, progress.page.blocked_by_robots) {
         (Some(status), _) => status.to_string(),
@@ -146,17 +161,17 @@ fn progress_line(progress: &Progress) -> String {
         (None, false) => "err".into(),
     };
     let head = format!(
-        "{:>6} done {:>6} queued  {status} ",
-        progress.done, progress.queued
+        "{}  {status} ",
+        report::progress(progress.done, progress.queued, lang)
     );
     let room = WIDTH.saturating_sub(head.chars().count());
     let url: String = progress.page.url.chars().take(room).collect();
     format!("\r{:<WIDTH$}", format!("{head}{url}"))
 }
 
-fn explain(rule: Option<&str>) -> Result<ExitCode> {
+fn explain(rule: Option<&str>, lang: Lang) -> Result<ExitCode> {
     let Some(code) = rule else {
-        report::print_rules();
+        report::print_rules(lang);
         return Ok(ExitCode::SUCCESS);
     };
     let Some(rule) = checks::rule_for(code) else {
@@ -174,13 +189,13 @@ fn explain(rule: Option<&str>) -> Result<ExitCode> {
              Run '{NAME} explain' to see every rule."
         );
     };
-    report::print_explanation(rule, Lang::default());
+    report::print_explanation(rule, lang);
     Ok(ExitCode::SUCCESS)
 }
 
 async fn run(cli: Cli) -> Result<ExitCode> {
-    if let Some(Command::Explain { rule }) = &cli.command {
-        return explain(rule.as_deref());
+    if let Some(Command::Explain { rule, lang }) = &cli.command {
+        return explain(rule.as_deref(), *lang);
     }
     let url = cli.url.as_deref().context("the URL is missing")?;
     let mut cfg = Config::new(parse_seed(url)?);
@@ -209,7 +224,7 @@ async fn run(cli: Cli) -> Result<ExitCode> {
     let crawl = crawler::crawl(cfg, stop, |progress| {
         if show_progress {
             let mut err = std::io::stderr().lock();
-            let _ = err.write_all(progress_line(&progress).as_bytes());
+            let _ = err.write_all(progress_line(&progress, cli.lang).as_bytes());
             let _ = err.flush();
         }
     })
@@ -219,19 +234,11 @@ async fn run(cli: Cli) -> Result<ExitCode> {
     }
 
     let issues = checks::analyze(&crawl);
-    report::print_summary(&crawl, &issues, cli.examples);
-
-    match &cli.output {
-        Some(dir) => {
-            report::write_files(dir, &crawl, &issues, Lang::default())?;
-            println!(
-                "Full report in {}: open report.html (pages.csv, links.csv, issues.csv and \
-                 crawl.json have the data)",
-                dir.display()
-            );
-        }
-        None => println!("Add --output DIR to save the full report as HTML, CSV and JSON."),
+    report::print_summary(&crawl, &issues, cli.examples, cli.lang);
+    if let Some(dir) = &cli.output {
+        report::write_files(dir, &crawl, &issues, cli.lang)?;
     }
+    report::print_output(cli.output.as_deref(), cli.lang);
 
     let failed = cli.fail_on.is_some_and(|level| {
         issues
@@ -286,6 +293,23 @@ mod tests {
         for args in ["--quiet", "example.com explain", "--quiet explain noindex"] {
             assert!(parse(args).is_err(), "{args}");
         }
+    }
+
+    #[test]
+    fn the_language_is_english_unless_asked() {
+        let lang = |args: &str| {
+            let cli = Cli::try_parse_from(format!("{NAME} {args}").split(' ')).ok()?;
+            Some(match cli.command {
+                Some(Command::Explain { lang, .. }) => lang,
+                None => cli.lang,
+            })
+        };
+        assert_eq!(lang("example.com"), Some(Lang::En));
+        assert_eq!(lang("example.com --lang es"), Some(Lang::Es));
+        assert_eq!(lang("explain noindex"), Some(Lang::En));
+        assert_eq!(lang("explain noindex --lang es"), Some(Lang::Es));
+        assert_eq!(lang("explain --lang es"), Some(Lang::Es));
+        assert_eq!(lang("example.com --lang fr"), None);
     }
 
     #[test]

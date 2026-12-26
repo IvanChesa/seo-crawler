@@ -1,7 +1,7 @@
 //! `report.html`: the crawl as one page that opens offline.
 //!
 //! The page is `assets/report.html`, with its style, its script, the words of
-//! one language (`assets/en.js`), the typefaces and the data put in the places
+//! one language (`assets/en.js`, `assets/es.js`), the typefaces and the data put in the places
 //! marked `{{like_this}}`. The script draws everything from the data.
 //!
 //! Nothing taken from the crawled site is written as HTML here. It only
@@ -23,8 +23,8 @@ use crate::checks::{
     DEEP_CLICKS, DESCRIPTION_MAX, DESCRIPTION_MIN, Issue, RULES, SLOW_MS, TITLE_MAX, TITLE_MIN,
 };
 use crate::config::Settings;
-use crate::detail::Part;
-use crate::explanations::{Lang, explanation_for};
+use crate::detail::{Part, failure};
+use crate::explanations::{Lang, explanation_for, title_for};
 use crate::model::{CrawlResult, HtmlData, LinkKind, Page, RobotsInfo, SitemapFile};
 use crate::{BRAND, REPOSITORY};
 
@@ -81,6 +81,7 @@ const FONTS_NOTICE: &str = "\
 fn words(lang: Lang) -> &'static str {
     match lang {
         Lang::En => include_str!("assets/en.js"),
+        Lang::Es => include_str!("assets/es.js"),
     }
 }
 
@@ -89,6 +90,7 @@ fn words(lang: Lang) -> &'static str {
 fn no_script(lang: Lang) -> &'static str {
     match lang {
         Lang::En => "This report needs JavaScript. Open the file in a web browser.",
+        Lang::Es => "Este informe necesita JavaScript. Abre el archivo en un navegador.",
     }
 }
 
@@ -192,14 +194,14 @@ struct Data<'a> {
     version: &'static str,
     seed: &'a str,
     started: &'a str,
-    command: &'a str,
+    command: String,
     settings: &'a Settings,
     /// Seconds.
     duration: f64,
     truncated: bool,
     interrupted: bool,
     robots: Option<&'a RobotsInfo>,
-    sitemaps: &'a [SitemapFile],
+    sitemaps: Cow<'a, [SitemapFile]>,
     sitemap_urls: usize,
     summary: Summary,
     limits: Limits,
@@ -421,7 +423,7 @@ impl<'a> Data<'a> {
                 [
                     rule.code,
                     rule.severity.as_str(),
-                    rule.title,
+                    title_for(rule, lang),
                     texts.meaning,
                     texts.why,
                     texts.fix,
@@ -434,13 +436,13 @@ impl<'a> Data<'a> {
             version: env!("CARGO_PKG_VERSION"),
             seed: &crawl.seed,
             started: &crawl.started,
-            command: &crawl.command,
+            command: command(crawl, lang),
             settings: &crawl.settings,
             duration: crawl.duration.as_secs_f64(),
             truncated: crawl.truncated,
             interrupted: crawl.interrupted,
             robots: crawl.robots.as_ref(),
-            sitemaps: &crawl.sitemaps,
+            sitemaps: sitemaps(crawl, lang),
             sitemap_urls: crawl.sitemap_urls,
             summary: Summary::new(crawl, issues),
             limits: Limits {
@@ -450,10 +452,36 @@ impl<'a> Data<'a> {
                 deep_clicks: DEEP_CLICKS,
             },
             rules,
-            pages: page_rows(crawl, &index),
+            pages: page_rows(crawl, &index, lang),
             issues: issue_rows(issues, &index, lang),
         }
     }
+}
+
+/// The command that repeats the crawl and writes this same report. The one in
+/// `crawl.json` does not name the language: it is data.
+fn command(crawl: &CrawlResult, lang: Lang) -> String {
+    let mut command = crawl.command.clone();
+    if lang != Lang::default() {
+        command.push_str(" --lang ");
+        command.push_str(lang.code());
+    }
+    command
+}
+
+/// The sitemaps, with the reasons of the ones that failed in `lang`.
+fn sitemaps(crawl: &CrawlResult, lang: Lang) -> Cow<'_, [SitemapFile]> {
+    if lang == Lang::En {
+        return Cow::Borrowed(&crawl.sitemaps);
+    }
+    let mut sitemaps = crawl.sitemaps.clone();
+    for file in &mut sitemaps {
+        file.error = file
+            .error
+            .as_deref()
+            .map(|error| failure(error, lang).into_owned());
+    }
+    Cow::Owned(sitemaps)
 }
 
 /// The pages that link to one URL.
@@ -465,7 +493,11 @@ struct Inlinks<'a> {
     closer: Option<usize>,
 }
 
-fn page_rows<'a>(crawl: &'a CrawlResult, index: &HashMap<&str, usize>) -> Vec<PageRow<'a>> {
+fn page_rows<'a>(
+    crawl: &'a CrawlResult,
+    index: &HashMap<&str, usize>,
+    lang: Lang,
+) -> Vec<PageRow<'a>> {
     let mut inlinks: Vec<Inlinks> = Vec::new();
     inlinks.resize_with(crawl.pages.len(), Inlinks::default);
     for edge in &crawl.edges {
@@ -519,7 +551,7 @@ fn page_rows<'a>(crawl: &'a CrawlResult, index: &HashMap<&str, usize>) -> Vec<Pa
                 u: &page.url,
                 x: !page.internal,
                 s: page.status,
-                e: clipped(&page.error),
+                e: page.error.as_deref().map(|error| failure(error, lang)),
                 ct: page
                     .content_type
                     .as_deref()
@@ -624,6 +656,8 @@ fn issue_rows<'a>(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
 
     fn json(value: &impl Serialize) -> String {
@@ -670,6 +704,122 @@ mod tests {
             for piece in [PAGE, CSS, SCRIPT, words(lang)] {
                 assert!(!piece.to_lowercase().contains(crate::NAME));
             }
+        }
+    }
+
+    /// The keys of the object a file of words returns, with the ones they are
+    /// inside of (`about.crawl`). It knows just enough JavaScript for these
+    /// files: strings, templates, comments and brackets.
+    fn keys(words: &str) -> BTreeSet<String> {
+        let start = words.find("return {\n").expect("the object") + "return ".len();
+        let code: Vec<char> = words[start..].chars().collect();
+        let mut keys = BTreeSet::new();
+        // The brackets that are open, each with the key it is the value of.
+        let mut open: Vec<(char, String)> = Vec::new();
+        // Strings and words since the last sign, and that sign.
+        let (mut word, mut key, mut last) = (String::new(), String::new(), ' ');
+        let mut i = 0;
+        while i < code.len() {
+            let c = code[i];
+            let rest = |text: &str| code[i..].iter().take(text.len()).copied().eq(text.chars());
+            if rest("//") {
+                while code[i] != '\n' {
+                    i += 1;
+                }
+            } else if rest("/**") {
+                while !(code[i] == '*' && code[i + 1] == '/') {
+                    i += 1;
+                }
+                i += 1;
+            } else if c == '\'' || c == '`' {
+                // The `${…}` of a template can have another one inside.
+                let mut depth = 0;
+                let mut text = String::new();
+                i += 1;
+                while depth > 0 || code[i] != c {
+                    match code[i] {
+                        '\\' => i += 1,
+                        '{' if depth > 0 || code[i - 1] == '$' => depth += 1,
+                        '}' if depth > 0 => depth -= 1,
+                        _ => {}
+                    }
+                    text.push(code[i]);
+                    i += 1;
+                }
+                word = text;
+            } else if c.is_alphanumeric() || c == '_' {
+                if i > 0 && !(code[i - 1].is_alphanumeric() || code[i - 1] == '_') {
+                    word.clear();
+                }
+                word.push(c);
+            } else if !c.is_whitespace() {
+                let object = open.last().is_some_and(|(bracket, _)| *bracket == '{');
+                // `name:` and `name,` after a bracket or a comma.
+                if object && matches!(last, '{' | ',') && matches!(c, ':' | ',') && !word.is_empty()
+                {
+                    let path: Vec<&str> = open
+                        .iter()
+                        .map(|(_, key)| key.as_str())
+                        .filter(|key| !key.is_empty())
+                        .chain([word.as_str()])
+                        .collect();
+                    keys.insert(path.join("."));
+                    key = word.clone();
+                }
+                match c {
+                    '{' | '(' | '[' => {
+                        let own = if last == ':' {
+                            key.clone()
+                        } else {
+                            String::new()
+                        };
+                        open.push((c, own));
+                    }
+                    '}' | ')' | ']' => {
+                        open.pop();
+                        if open.is_empty() {
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+                word.clear();
+                last = c;
+            }
+            i += 1;
+        }
+        keys
+    }
+
+    /// A word that is missing in one language would be an `undefined` in the
+    /// report.
+    #[test]
+    fn every_language_has_the_same_words() {
+        let english = keys(words(Lang::En));
+        // The scanner sees the keys of every depth.
+        for key in [
+            "lang",
+            "num",
+            "pageHtml.skip",
+            "severity.error.title",
+            "reasons.404",
+            "why.request failed",
+            "lenses.response.groups.ok.label",
+            "columns.inl.desc",
+            "about.notes",
+            "sheet.withTextHtml",
+            "cannotCopy",
+        ] {
+            assert!(english.contains(key), "{key} was not found: {english:?}");
+        }
+        for &lang in Lang::ALL {
+            let these = keys(words(lang));
+            let missing: Vec<_> = english.difference(&these).collect();
+            let extra: Vec<_> = these.difference(&english).collect();
+            assert!(missing.is_empty(), "{lang:?} does not have {missing:?}");
+            assert!(extra.is_empty(), "only {lang:?} has {extra:?}");
+            // It says which language it is.
+            assert!(words(lang).contains(&format!("\n    lang: '{}',", lang.code())));
         }
     }
 

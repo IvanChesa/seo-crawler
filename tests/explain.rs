@@ -3,7 +3,7 @@
 use std::process::{Command, Output};
 
 use crawlroad::checks::RULES;
-use crawlroad::explanations::{Lang, explanation_for};
+use crawlroad::explanations::{Lang, explanation_for, title_for};
 
 fn crawlroad(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_crawlroad"))
@@ -89,4 +89,40 @@ fn a_crawl_still_needs_a_url() {
     let output = crawlroad(&[]);
     assert_eq!(output.status.code(), Some(2));
     assert!(stderr(&output).contains("<URL>"));
+}
+
+#[test]
+fn explains_every_rule_in_spanish() {
+    for rule in RULES {
+        let output = crawlroad(&["explain", rule.code, "--lang", "es"]);
+        assert_eq!(output.status.code(), Some(0), "{}", rule.code);
+        let text = unwrapped(&stdout(&output));
+        let explanation = explanation_for(rule.code, Lang::Es).unwrap();
+        for part in [
+            title_for(rule, Lang::Es),
+            rule.code,
+            "Qué significa",
+            explanation.meaning,
+            "Por qué importa",
+            explanation.why,
+            "Cómo se arregla",
+            explanation.fix,
+        ] {
+            assert!(
+                text.contains(part),
+                "{}: '{part}' not in: {text}",
+                rule.code
+            );
+        }
+        assert!(!text.contains(rule.title), "{}: in English", rule.code);
+    }
+
+    let list = stdout(&crawlroad(&["explain", "--lang", "es"]));
+    for part in ["ERRORES", "AVISOS", "NOTAS", "Página sin <title>"] {
+        assert!(list.contains(part), "'{part}' not in: {list}");
+    }
+
+    // Error messages are in English in every language.
+    let message = stderr(&crawlroad(&["explain", "broken-pages", "--lang", "es"]));
+    assert!(message.contains("Did you mean 'broken-page'?"), "{message}");
 }
