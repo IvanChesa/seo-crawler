@@ -44,7 +44,7 @@ const fn rule(code: &'static str, severity: Severity, title: &'static str) -> Ru
     }
 }
 
-/// Every check seo-crawler knows, in the order they are reported.
+/// Every check Crawlroad knows, in the order they are reported.
 pub const RULES: &[Rule] = &[
     rule(
         "broken-page",

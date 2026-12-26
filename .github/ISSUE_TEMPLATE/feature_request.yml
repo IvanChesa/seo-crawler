@@ -7,7 +7,7 @@ body:
       value: |
         You can write in English or Spanish. / Puedes escribir en inglés o en español.
 
-        What is already planned is in [docs/PLAN.md](https://github.com/IvanChesa/seo-crawler/blob/main/docs/PLAN.md) (in Spanish).
+        What is already planned is in [docs/PLAN.md](https://github.com/IvanChesa/crawlroad/blob/main/docs/PLAN.md) (in Spanish).
   - type: textarea
     id: problem
     attributes:

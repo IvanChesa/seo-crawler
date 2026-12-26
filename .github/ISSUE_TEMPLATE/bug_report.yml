@@ -29,8 +29,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: What `seo-crawler --version` prints.
-      placeholder: seo-crawler 0.1.0
+      description: What `crawlroad --version` prints.
+      placeholder: crawlroad 0.1.0
     validations:
       required: true
   - type: dropdown

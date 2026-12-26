@@ -88,7 +88,7 @@ mod tests {
     fn own_group_wins_over_wildcard() {
         let r = Robots::from_response(
             200,
-            b"User-agent: *\nDisallow: /\n\nUser-agent: seo-crawler\nDisallow: /no\n",
+            b"User-agent: *\nDisallow: /\n\nUser-agent: crawlroad\nDisallow: /no\n",
         );
         assert!(r.allowed("https://a.com/yes"));
         assert!(!r.allowed("https://a.com/no"));

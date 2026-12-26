@@ -1,6 +1,6 @@
-# seo-crawler
+# Crawlroad
 
-Un rastreador SEO para la línea de comandos, escrito en Rust.
+Crawlroad es un rastreador SEO para la línea de comandos, escrito en Rust.
 
 Le das la dirección de una web y recorre todos sus enlaces internos, como
 haría un buscador, y te dice qué está roto: enlaces muertos, cadenas de
@@ -14,23 +14,23 @@ sitemap y no deberían, páginas que deberían estar y no están.
 ### Descargarlo
 
 Cada versión publicada lleva sus ejecutables en la
-[página de versiones](https://github.com/IvanChesa/seo-crawler/releases) (Releases).
+[página de versiones](https://github.com/IvanChesa/crawlroad/releases) (Releases).
 No hace falta instalar nada más. Si esa página todavía está vacía, es que aún no
 se ha publicado ninguna versión: usa [`cargo install`](#con-cargo).
 
 | Sistema | Archivo |
 |---------|---------|
-| Windows (x64) | `seo-crawler-windows-x64.zip` |
-| macOS con Apple Silicon (M1 o posterior) | `seo-crawler-macos-arm64.tar.gz` |
-| macOS con Intel | `seo-crawler-macos-x64.tar.gz` |
-| Linux (x64) | `seo-crawler-linux-x64.tar.gz` |
-| Linux (arm64) | `seo-crawler-linux-arm64.tar.gz` |
+| Windows (x64) | `crawlroad-windows-x64.zip` |
+| macOS con Apple Silicon (M1 o posterior) | `crawlroad-macos-arm64.tar.gz` |
+| macOS con Intel | `crawlroad-macos-x64.tar.gz` |
+| Linux (x64) | `crawlroad-linux-x64.tar.gz` |
+| Linux (arm64) | `crawlroad-linux-arm64.tar.gz` |
 
 **Windows.** Descarga el zip y elige «Extraer todo». Abre una terminal en la
 carpeta extraída (botón derecho, «Abrir en Terminal») y ejecuta:
 
 ```powershell
-.\seo-crawler.exe https://example.com
+.\crawlroad.exe https://example.com
 ```
 
 El programa no está firmado, así que Windows puede mostrar un aviso la primera
@@ -39,15 +39,15 @@ vez. Para usarlo desde cualquier carpeta, añade la suya al `PATH`.
 **macOS y Linux.** En una terminal, con el archivo de tu sistema:
 
 ```sh
-curl -LO https://github.com/IvanChesa/seo-crawler/releases/latest/download/seo-crawler-macos-arm64.tar.gz
-tar -xzf seo-crawler-macos-arm64.tar.gz
-./seo-crawler-macos-arm64/seo-crawler https://example.com
+curl -LO https://github.com/IvanChesa/crawlroad/releases/latest/download/crawlroad-macos-arm64.tar.gz
+tar -xzf crawlroad-macos-arm64.tar.gz
+./crawlroad-macos-arm64/crawlroad https://example.com
 ```
 
-Para usarlo desde cualquier carpeta, mueve `seo-crawler` a una que esté en el
+Para usarlo desde cualquier carpeta, mueve `crawlroad` a una que esté en el
 `PATH`, como `/usr/local/bin`. El programa no lleva la firma de Apple: si lo
 descargas con el navegador en vez de con `curl`, macOS lo bloquea hasta que
-ejecutes `xattr -d com.apple.quarantine` sobre el `seo-crawler` extraído.
+ejecutes `xattr -d com.apple.quarantine` sobre el `crawlroad` extraído.
 
 En Linux el programa usa los certificados raíz del sistema. Un escritorio o un
 servidor los tiene; en un contenedor mínimo puede hacer falta instalar el
@@ -57,9 +57,9 @@ paquete `ca-certificates`.
 `SHA256SUMS`. La suma de tu archivo tiene que ser la que aparece ahí:
 
 ```sh
-Get-FileHash seo-crawler-windows-x64.zip            # Windows (PowerShell)
-shasum -a 256 seo-crawler-macos-arm64.tar.gz        # macOS
-sha256sum seo-crawler-linux-x64.tar.gz              # Linux
+Get-FileHash crawlroad-windows-x64.zip            # Windows (PowerShell)
+shasum -a 256 crawlroad-macos-arm64.tar.gz        # macOS
+sha256sum crawlroad-linux-x64.tar.gz              # Linux
 ```
 
 ### Con cargo
@@ -68,14 +68,14 @@ Hace falta [Rust](https://rustup.rs) 1.88 o posterior y, en macOS y Linux, un
 compilador de C. Esto instala el código actual de este repositorio:
 
 ```sh
-cargo install --locked --git https://github.com/IvanChesa/seo-crawler
+cargo install --locked --git https://github.com/IvanChesa/crawlroad
 ```
 
-Cuando el [paquete `seo-crawler`](https://crates.io/crates/seo-crawler) esté en
+Cuando el [paquete `crawlroad`](https://crates.io/crates/crawlroad) esté en
 crates.io, esto instala la última versión publicada:
 
 ```sh
-cargo install --locked seo-crawler
+cargo install --locked crawlroad
 ```
 
 O desde una copia de este repositorio:
@@ -88,28 +88,28 @@ cargo install --locked --path .
 
 ```sh
 # Rastrear una web y ver el resumen
-seo-crawler https://example.com
+crawlroad https://example.com
 
 # Guardarlo todo: un informe para leer y los datos en CSV y JSON
-seo-crawler https://example.com --output informe
+crawlroad https://example.com --output informe
 
 # Comprobar también los enlaces externos
-seo-crawler https://example.com --check-external
+crawlroad https://example.com --check-external
 
 # Con cuidado en un servidor lento: 2 peticiones a la vez, cada 500 ms
-seo-crawler https://example.com --concurrency 2 --delay 500
+crawlroad https://example.com --concurrency 2 --delay 500
 
 # Solo el blog
-seo-crawler https://example.com/blog/ --include '/blog/'
+crawlroad https://example.com/blog/ --include '/blog/'
 
 # En integración continua: que falle si hay errores
-seo-crawler https://staging.example.com --fail-on error
+crawlroad https://staging.example.com --fail-on error
 
 # ¿Qué significa esta regla y cómo se arregla?
-seo-crawler explain broken-page
+crawlroad explain broken-page
 ```
 
-`seo-crawler --help` muestra todas las opciones. La salida del programa está
+`crawlroad --help` muestra todas las opciones. La salida del programa está
 en inglés.
 
 ### Qué se guarda con `--output`
@@ -153,11 +153,11 @@ ordenador. De momento está en inglés.
 ### Qué significa una regla
 
 Cada problema lleva el código de su regla, como `redirect-chain`.
-`seo-crawler explain <REGLA>` dice qué significa, por qué importa y cómo se
+`crawlroad explain <REGLA>` dice qué significa, por qué importa y cómo se
 arregla, sin rastrear nada (de momento, en inglés):
 
 ```
-$ seo-crawler explain redirect-chain
+$ crawlroad explain redirect-chain
 
 Redirect chain (two or more hops)
 warning  redirect-chain
@@ -175,7 +175,7 @@ How to fix it
   ones in between. Then update the links that still use the old addresses.
 ```
 
-`seo-crawler explain`, sin regla, las muestra todas. Con un código que no
+`crawlroad explain`, sin regla, las muestra todas. Con un código que no
 existe sugiere los más parecidos y termina con el código de salida 2.
 
 ## Qué comprueba
@@ -219,9 +219,9 @@ existe sugiere los más parecidos y termina con el código de salida 2.
 ## Cómo se comporta
 
 - **Obedece el robots.txt**, también el `Crawl-delay`, con el nombre de
-  agente `seo-crawler`. Una URL prohibida se anota y no se pide nunca.
+  agente `crawlroad`. Una URL prohibida se anota y no se pide nunca.
   `--ignore-robots` lo desactiva; úsalo en tus propias webs.
-- **Se identifica** como `seo-crawler/<versión>` con un enlace a este
+- **Se identifica** como `crawlroad/<versión>` con un enlace a este
   repositorio. Se cambia con `--user-agent`.
 - **`example.com` y `www.example.com` son la misma web.** Los demás
   subdominios cuentan como externos salvo con `--include-subdomains`.

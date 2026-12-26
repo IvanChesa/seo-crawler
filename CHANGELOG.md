@@ -1,6 +1,6 @@
 # Changelog
 
-Notable changes to seo-crawler, newest first. The format is based on
+Notable changes to Crawlroad, newest first. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -13,7 +13,7 @@ a public interface: any change to them is listed here.
 
 - Executables for Windows, macOS and Linux, built by the CI for each tagged
   version, with their SHA-256 sums.
-- `seo-crawler explain <RULE>`: what a rule means, why it matters and how to
+- `crawlroad explain <RULE>`: what a rule means, why it matters and how to
   fix it. Without a rule, it lists them all.
 - `--output` also writes `report.html`: the whole crawl as a page to read and
   to hand over. It is one file that opens offline and loads nothing. It has a
@@ -28,6 +28,9 @@ a public interface: any change to them is listed here.
 
 ### Changed
 
+- The project is now called Crawlroad: until now it was seo-crawler. The
+  command, the crate, the User-Agent, the name it obeys in robots.txt and
+  `tool` in `crawl.json` are `crawlroad`.
 - `http-page` leaves out the sites on this same computer: `localhost`,
   `*.localhost`, `127.0.0.0/8` and `::1`.
 - The program carries the Barlow typefaces for the report, under the SIL Open
@@ -56,5 +59,5 @@ First version.
 - `--check-external` to test the links to other sites.
 - `--fail-on` to make a CI job fail when there are issues.
 
-[Unreleased]: https://github.com/IvanChesa/seo-crawler/commits/main
-[0.1.0]: https://github.com/IvanChesa/seo-crawler/commits/74205b0
+[Unreleased]: https://github.com/IvanChesa/crawlroad/commits/main
+[0.1.0]: https://github.com/IvanChesa/crawlroad/commits/74205b0

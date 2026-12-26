@@ -12,6 +12,7 @@ use serde::Serialize;
 use crate::checks::{Issue, RULES, Rule, Severity};
 use crate::explanations::{Explanation, Lang, explanation_for};
 use crate::model::CrawlResult;
+use crate::{BRAND, NAME};
 
 mod html;
 
@@ -102,7 +103,7 @@ fn count(n: usize, singular: &str) -> String {
 /// Print the result of the crawl. Up to `examples` URLs are shown per rule.
 pub fn print_summary(crawl: &CrawlResult, issues: &[Issue], examples: usize) {
     let mut out = anstream::stdout().lock();
-    // A closed pipe (`seo-crawler … | head`) is not worth a panic.
+    // A closed pipe (`crawlroad … | head`) is not worth a panic.
     let _ = write_summary(&mut out, crawl, issues, examples);
 }
 
@@ -119,7 +120,7 @@ fn write_summary(
     writeln!(out)?;
     writeln!(
         out,
-        "{BOLD}seo-crawler {}{BOLD:#}  {}",
+        "{BOLD}{BRAND} {}{BOLD:#}  {}",
         env!("CARGO_PKG_VERSION"),
         crawl.seed
     )?;
@@ -243,7 +244,7 @@ fn write_summary(
     Ok(())
 }
 
-/// Print every rule, grouped by severity: `seo-crawler explain`.
+/// Print every rule, grouped by severity: `crawlroad explain`.
 pub fn print_rules() {
     let _ = write_rules(&mut anstream::stdout().lock());
 }
@@ -259,12 +260,12 @@ fn write_rules(out: &mut impl Write) -> std::io::Result<()> {
     }
     writeln!(
         out,
-        "\nRun 'seo-crawler explain <RULE>' to see what one means and how to fix it."
+        "\nRun '{NAME} explain <RULE>' to see what one means and how to fix it."
     )
 }
 
 /// Print what a rule means, why it matters and how to fix it:
-/// `seo-crawler explain <RULE>`.
+/// `crawlroad explain <RULE>`.
 pub fn print_explanation(rule: &Rule, lang: Lang) {
     if let Some(explanation) = explanation_for(rule.code, lang) {
         let _ = write_explanation(&mut anstream::stdout().lock(), rule, explanation);
@@ -511,7 +512,7 @@ pub fn write_files(dir: &Path, crawl: &CrawlResult, issues: &[Issue], lang: Lang
 
     let path = dir.join("crawl.json");
     let report = JsonReport {
-        tool: "seo-crawler",
+        tool: NAME,
         version: env!("CARGO_PKG_VERSION"),
         summary: Summary::new(crawl, issues),
         issues,

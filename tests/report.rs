@@ -21,7 +21,7 @@ fn folder(name: &str) -> PathBuf {
 async fn crawl_to(name: &str, args: &[&str]) -> (Output, HashMap<String, String>) {
     let dir = folder(name);
     let _ = fs::remove_dir_all(&dir);
-    let mut command = Command::new(env!("CARGO_BIN_EXE_seo-crawler"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_crawlroad"));
     command.args(args).arg("--output").arg(&dir);
     // The site is served by this same process: it must not wait here.
     let output = tokio::task::spawn_blocking(move || command.output().expect("the program runs"))
@@ -140,6 +140,11 @@ async fn output_has_the_report_and_the_data() {
             .count()
     );
 
+    // The name: as an identifier in the data, as a brand in the report.
+    assert_eq!(json["tool"], "crawlroad");
+    assert_eq!(data["tool"], "Crawlroad");
+    assert!(report.contains("<title>Crawlroad</title>"));
+
     // The start time, the settings and the command, in both files.
     let started = json["crawl"]["started"].as_str().unwrap();
     assert!(
@@ -150,7 +155,7 @@ async fn output_has_the_report_and_the_data() {
     assert_eq!(json["crawl"]["settings"]["include"], Value::Array(vec![]));
     assert_eq!(
         json["crawl"]["command"],
-        format!("seo-crawler {} --delay 1 --output report", site.url("/"))
+        format!("crawlroad {} --delay 1 --output report", site.url("/"))
     );
     for key in ["started", "settings", "command"] {
         assert_eq!(data[key], json["crawl"][key], "{key}");

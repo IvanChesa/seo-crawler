@@ -1,12 +1,12 @@
 [package]
-name = "seo-crawler"
+name = "crawlroad"
 version = "0.1.0"
 edition = "2024"
-description = "A fast, polite SEO crawler for the command line: broken links, redirect chains, duplicate titles, sitemap and robots.txt checks."
+description = "Crawlroad is a fast, polite SEO crawler for the command line: broken links, redirect chains, duplicate titles, sitemap and robots.txt checks."
 # The code is MIT. The typefaces inside the HTML report are OFL-1.1: see
 # src/report/assets/fonts/OFL.txt.
 license = "MIT AND OFL-1.1"
-repository = "https://github.com/IvanChesa/seo-crawler"
+repository = "https://github.com/IvanChesa/crawlroad"
 rust-version = "1.88"
 readme = "README.md"
 keywords = ["seo", "crawler", "audit", "spider", "cli"]

@@ -1,12 +1,12 @@
-//! `seo-crawler explain`, run as a user would.
+//! `crawlroad explain`, run as a user would.
 
 use std::process::{Command, Output};
 
-use seo_crawler::checks::RULES;
-use seo_crawler::explanations::{Lang, explanation_for};
+use crawlroad::checks::RULES;
+use crawlroad::explanations::{Lang, explanation_for};
 
-fn seo_crawler(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_seo-crawler"))
+fn crawlroad(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_crawlroad"))
         .args(args)
         .output()
         .expect("the program runs")
@@ -28,7 +28,7 @@ fn unwrapped(text: &str) -> String {
 #[test]
 fn explains_every_rule() {
     for rule in RULES {
-        let output = seo_crawler(&["explain", rule.code]);
+        let output = crawlroad(&["explain", rule.code]);
         assert_eq!(output.status.code(), Some(0), "{}", rule.code);
         let text = unwrapped(&stdout(&output));
         let explanation = explanation_for(rule.code, Lang::En).unwrap();
@@ -51,7 +51,7 @@ fn explains_every_rule() {
 
 #[test]
 fn without_a_rule_lists_them_all() {
-    let output = seo_crawler(&["explain"]);
+    let output = crawlroad(&["explain"]);
     assert_eq!(output.status.code(), Some(0));
     let text = stdout(&output);
     for rule in RULES {
@@ -67,7 +67,7 @@ fn without_a_rule_lists_them_all() {
 
 #[test]
 fn an_unknown_rule_is_an_error_with_a_suggestion() {
-    let output = seo_crawler(&["explain", "broken-pages"]);
+    let output = crawlroad(&["explain", "broken-pages"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(output.stdout.is_empty());
     let message = stderr(&output);
@@ -77,16 +77,16 @@ fn an_unknown_rule_is_an_error_with_a_suggestion() {
     );
     assert!(message.contains("Did you mean 'broken-page'?"), "{message}");
 
-    let output = seo_crawler(&["explain", "hreflang"]);
+    let output = crawlroad(&["explain", "hreflang"]);
     assert_eq!(output.status.code(), Some(2));
     let message = stderr(&output);
     assert!(!message.contains("Did you mean"), "{message}");
-    assert!(message.contains("seo-crawler explain"), "{message}");
+    assert!(message.contains("crawlroad explain"), "{message}");
 }
 
 #[test]
 fn a_crawl_still_needs_a_url() {
-    let output = seo_crawler(&[]);
+    let output = crawlroad(&[]);
     assert_eq!(output.status.code(), Some(2));
     assert!(stderr(&output).contains("<URL>"));
 }

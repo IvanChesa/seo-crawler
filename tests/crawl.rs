@@ -6,10 +6,10 @@ use std::collections::HashMap;
 use std::future::pending;
 
 use common::{Reply, Site, html, serve};
-use seo_crawler::checks::{self, Issue};
-use seo_crawler::config::Config;
-use seo_crawler::crawler::crawl;
-use seo_crawler::model::{CrawlResult, Page};
+use crawlroad::checks::{self, Issue};
+use crawlroad::config::Config;
+use crawlroad::crawler::crawl;
+use crawlroad::model::{CrawlResult, Page};
 use url::Url;
 
 async fn demo_site() -> Site {
