@@ -24,7 +24,8 @@ publicada para descargar.
 - 38 comprobaciones en tres niveles (errores, avisos, notas).
 - Resumen en pantalla y, con `--output`, informe HTML, CSV y JSON.
 - `--fail-on` para integración continua.
-- 71 pruebas; CI en Linux, Windows y macOS.
+- Todo lo que se lee, en inglés o en español (`--lang es`).
+- 83 pruebas; CI en Linux, Windows y macOS.
 
 Lo que no hace está en la tabla de la sección 6.
 
@@ -47,8 +48,11 @@ Estado a 26-12-2026:
 - **Bloque 1.3, fusionado** (pull request 5): `--output` escribe
   `report.html`, y `crawl.json` lleva la hora de inicio, los ajustes, el
   comando y los datos de cada hallazgo.
-- **Siguiente:** el 1.4. La primera versión ya se puede publicar en cuanto
-  Iván dé su «sí».
+- **Bloque 1.4, fusionado** (pull request 7) el 26-12-2026: el informe, el
+  resumen y las explicaciones en español. Con él termina la fase 1. Sin
+  probar todavía: lector de pantalla real, Firefox y Safari.
+- **Siguiente:** publicar la 0.1.0, que espera el «sí» de Iván. Después, el
+  bloque 3.0, que va solo.
 
 ## 3. El terreno
 
