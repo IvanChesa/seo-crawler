@@ -1,4 +1,4 @@
-# seo-crawler: reglas para las sesiones
+# Crawlroad: reglas para las sesiones
 
 Rastreador SEO de línea de comandos en Rust, de código abierto (MIT).
 El plan por fases está en `docs/PLAN.md`. Léelo antes de empezar.

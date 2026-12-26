@@ -1,4 +1,4 @@
-# Plan de seo-crawler
+# Plan de Crawlroad
 
 Escrito el 23-12-2026. Lo mantiene la sesión de control; las sesiones de
 programación y de diseño lo leen, no lo cambian.
@@ -15,18 +15,20 @@ despliegue.
 
 ## 2. Dónde estamos
 
-Versión 0.1.0, publicada en https://github.com/IvanChesa/seo-crawler.
+Versión 0.1.0 en desarrollo, con el código en
+https://github.com/IvanChesa/crawlroad. Todavía no hay ninguna versión
+publicada para descargar.
 
 - Línea de comandos: rastrea, obedece el robots.txt, lee sitemaps, anota
   redirecciones salto a salto.
 - 38 comprobaciones en tres niveles (errores, avisos, notas).
-- Resumen en pantalla y, con `--output`, CSV y JSON.
+- Resumen en pantalla y, con `--output`, informe HTML, CSV y JSON.
 - `--fail-on` para integración continua.
-- 37 pruebas; CI en Linux, Windows y macOS.
+- 71 pruebas; CI en Linux, Windows y macOS.
 
 Lo que no hace está en la tabla de la sección 6.
 
-Estado a 23-12-2026:
+Estado a 26-12-2026:
 
 - **Fase 2, fusionada** (pull request 1). La CI compila los cinco
   ejecutables y los prueba ya empaquetados. Falta lo que pide el «sí» de
@@ -36,16 +38,17 @@ Estado a 23-12-2026:
 - **Bloque 1.1, fusionado** (pull request 2): la maqueta aceptada por
   Iván, con la tipografía Barlow incrustada (90,7 KB por informe).
 - **Bloque 1.2, fusionado** (pull request 3): las 38 explicaciones en
-  inglés y `seo-crawler explain`.
+  inglés y `crawlroad explain`.
 - **Bucles de redirección, arreglado** (pull request 4): los que no tenían
   una redirección de entrada no salían como `redirect-loop`.
-- **Nombre de marca: Crawlroad**, elegido por Iván el 23-12-2026. El
-  cambio es el bloque 1.5.
+- **Nombre de marca: Crawlroad**, elegido por Iván el 23-12-2026.
+  **Bloque 1.5, fusionado** (pull request 6) el 26-12-2026, y el
+  repositorio de GitHub renombrado: la dirección antigua redirige.
 - **Bloque 1.3, fusionado** (pull request 5): `--output` escribe
   `report.html`, y `crawl.json` lleva la hora de inicio, los ajustes, el
   comando y los datos de cada hallazgo.
-- **En marcha:** el 1.5. Después, el 1.4. La primera versión no se publica
-  hasta que esté hecho el 1.5.
+- **Siguiente:** el 1.4. La primera versión ya se puede publicar en cuanto
+  Iván dé su «sí».
 
 ## 3. El terreno
 
@@ -157,7 +160,7 @@ cliente tal cual.
   las páginas sanas van en azul sólido, no en segundo plano.
 - **1.2 Explicaciones.** Para cada regla: qué significa, por qué importa
   y cómo se arregla. Viven en el código como datos; las usa el informe y
-  un comando `seo-crawler explain <regla>`.
+  un comando `crawlroad explain <regla>`.
 - **1.3 Programación del informe.** Según la maqueta elegida. Debe ir
   fluido con 10 000 URL. Lo que la maqueta dejó a la vista y este bloque
   tiene que resolver:
@@ -179,7 +182,21 @@ cliente tal cual.
     ejecutar código ni romper el informe.
   - El informe se entrega a clientes: el comando y los ajustes que muestra
     no pueden llevar contraseñas ni rutas del equipo de quien lo genera.
-- **1.4 Español.** `--lang es`: explicaciones e informe en español.
+- **1.4 Español.** `--lang es`: explicaciones e informe en español. Lo que
+  los bloques anteriores dejaron a la vista:
+  - Cambia de idioma lo que se lee: `report.html`, el resumen en pantalla y
+    `explain`. Los CSV, `crawl.json`, `--help` y los errores siguen en
+    inglés, porque los datos son una interfaz pública.
+  - Los títulos de las reglas solo están en inglés, en `RULES`. El español
+    va con las explicaciones, en su tabla por idioma, y una prueba
+    comprueba que no falta ninguno.
+  - Las frases de cada hallazgo salen de `src/detail.rs`, no de traducir la
+    frase inglesa.
+  - En la ficha de una URL, los pasos de una redirección salen alineados a
+    la derecha, y una URL a la que solo se llega por redirección dice
+    «Linked from 0 pages». Se arreglan aquí.
+  - `docs/report.png` vuelve a la web de prueba: la captura de
+    ivanchesa.com, sin errores ni avisos, enseña poco.
 - **1.5 Nombre nuevo: Crawlroad.** Va antes que el 1.4 y con ninguna otra
   sesión en marcha, porque toca casi todos los archivos. Comando y paquete
   `crawlroad`, biblioteca, User-Agent, informe, ejecutables, CI, los dos
@@ -198,7 +215,7 @@ Objetivo: que alguien sin Rust lo pueda usar en dos minutos.
 
 - Ejecutables para Windows, macOS y Linux en GitHub Releases, generados
   por la CI al poner una etiqueta de versión.
-- Publicación en crates.io (`cargo install seo-crawler`). La cuenta y el
+- Publicación en crates.io (`cargo install crawlroad`). La cuenta y el
   token son de Iván.
 - `CHANGELOG.md`, guía para contribuir y plantillas de incidencias.
 - Un informe de ejemplo publicado en GitHub Pages, enlazado desde el
@@ -213,7 +230,7 @@ Objetivo: cubrir lo que un SEO técnico espera encontrar.
 
 - **3.0 Preparar el código para crecer.** Una regla por archivo o por
   familia, para que varias sesiones no choquen. Archivo de configuración
-  (`seo-crawler.toml`): umbrales, reglas activadas, exclusiones. Va
+  (`crawlroad.toml`): umbrales, reglas activadas, exclusiones. Va
   primero y sola.
 - **3.1 hreflang.** Códigos válidos, enlaces de vuelta, `x-default`,
   coherencia con el canonical; también en sitemaps y cabeceras.
@@ -245,7 +262,7 @@ Objetivo: responder «¿qué ha cambiado?».
 
 - **4.1 Guardar.** Formato de rastreo guardado, con versión y estable.
   Almacenamiento en Rust puro.
-- **4.2 Comparar.** `seo-crawler diff anterior actual`: problemas nuevos
+- **4.2 Comparar.** `crawlroad diff anterior actual`: problemas nuevos
   y resueltos, cambios de estado, título, canonical e indexabilidad.
   `--baseline` para que la CI falle solo con problemas nuevos.
 - **4.3 Diseño del informe de cambios.**
@@ -255,7 +272,7 @@ dan un informe de cambios que se puede enviar.
 
 ### Fase 5. Interfaz (0.5)
 
-Objetivo: usarlo sin terminal. `seo-crawler ui` abre la aplicación en el
+Objetivo: usarlo sin terminal. `crawlroad ui` abre la aplicación en el
 navegador; todo sigue siendo un solo ejecutable.
 
 - **5.1 Diseño.** Identidad y pantallas: nuevo rastreo, progreso en
