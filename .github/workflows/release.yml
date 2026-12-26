@@ -104,7 +104,7 @@ jobs:
             target: aarch64-unknown-linux-musl
     env:
       RUSTFLAGS: ${{ matrix.rustflags }}
-      PACKAGE: seo-crawler-${{ matrix.name }}
+      PACKAGE: crawlroad-${{ matrix.name }}
       BIN_DIR: target/${{ matrix.target }}/release
     steps:
       - uses: actions/checkout@v7
@@ -121,13 +121,13 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           mkdir dist
-          7z a "dist/$PACKAGE.zip" "./$BIN_DIR/seo-crawler.exe" ./README.md ./LICENSE ./src/report/assets/fonts/OFL.txt
+          7z a "dist/$PACKAGE.zip" "./$BIN_DIR/crawlroad.exe" ./README.md ./LICENSE ./src/report/assets/fonts/OFL.txt
 
       - name: Package (tar.gz)
         if: runner.os != 'Windows'
         run: |
           mkdir -p dist "stage/$PACKAGE"
-          cp "$BIN_DIR/seo-crawler" README.md LICENSE src/report/assets/fonts/OFL.txt "stage/$PACKAGE/"
+          cp "$BIN_DIR/crawlroad" README.md LICENSE src/report/assets/fonts/OFL.txt "stage/$PACKAGE/"
           tar -czf "dist/$PACKAGE.tar.gz" -C stage "$PACKAGE"
 
       # Runs what was packaged, not what was built. The one-page crawl is
@@ -140,16 +140,16 @@ jobs:
           mkdir try
           if [[ "$RUNNER_OS" == Windows ]]; then
             7z x -otry "dist/$PACKAGE.zip"
-            program=try/seo-crawler.exe
+            program=try/crawlroad.exe
           else
             tar -xzf "dist/$PACKAGE.tar.gz" -C try --strip-components 1
-            program=try/seo-crawler
+            program=try/crawlroad
           fi
           ls -l try
           test -f try/README.md
           test -f try/LICENSE
           test -f try/OFL.txt
-          [[ "$("$program" --version | tr -d '\r')" == "seo-crawler $VERSION" ]]
+          [[ "$("$program" --version | tr -d '\r')" == "crawlroad $VERSION" ]]
           "$program" https://ivanchesa.com --max-pages 1 --no-sitemap --quiet | tee summary.txt
           grep -Eq 'Failed requests +0' summary.txt
 
@@ -166,14 +166,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: seo-crawler-*
+          pattern: crawlroad-*
           path: dist
           merge-multiple: true
 
       - name: Compute SHA-256 sums
         working-directory: dist
         run: |
-          sha256sum seo-crawler-* > SHA256SUMS
+          sha256sum crawlroad-* > SHA256SUMS
           cat SHA256SUMS
           [[ $(wc -l < SHA256SUMS) -eq 5 ]]
 

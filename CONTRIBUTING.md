@@ -4,7 +4,7 @@ Bug reports, ideas and pull requests are welcome, in English or Spanish.
 
 ## Reporting a problem
 
-Open an [issue](https://github.com/IvanChesa/seo-crawler/issues/new/choose).
+Open an [issue](https://github.com/IvanChesa/crawlroad/issues/new/choose).
 The most useful thing you can add is a URL, or a piece of HTML, that shows the
 problem.
 

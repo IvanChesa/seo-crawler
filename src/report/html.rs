@@ -19,7 +19,6 @@ use base64::prelude::BASE64_STANDARD;
 use serde::{Serialize, Serializer};
 
 use super::Summary;
-use crate::NAME;
 use crate::checks::{
     DEEP_CLICKS, DESCRIPTION_MAX, DESCRIPTION_MIN, Issue, RULES, SLOW_MS, TITLE_MAX, TITLE_MIN,
 };
@@ -27,12 +26,11 @@ use crate::config::Settings;
 use crate::detail::Part;
 use crate::explanations::{Lang, explanation_for};
 use crate::model::{CrawlResult, HtmlData, LinkKind, Page, RobotsInfo, SitemapFile};
+use crate::{BRAND, REPOSITORY};
 
 const PAGE: &str = include_str!("assets/report.html");
 const CSS: &str = include_str!("assets/report.css");
 const SCRIPT: &str = include_str!("assets/report.js");
-
-const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 
 /// Version of the shape of the embedded data.
 const DATA_VERSION: u32 = 1;
@@ -109,7 +107,7 @@ pub fn write(
         let (name, after) = marked.split_once("}}").expect("a marker is closed");
         out.write_all(before.as_bytes())?;
         match name {
-            "name" => out.write_all(NAME.as_bytes())?,
+            "brand" => out.write_all(BRAND.as_bytes())?,
             "repository" => out.write_all(REPOSITORY.as_bytes())?,
             "repository_short" => {
                 out.write_all(REPOSITORY.trim_start_matches("https://").as_bytes())?;
@@ -432,7 +430,7 @@ impl<'a> Data<'a> {
             .collect();
         Self {
             v: DATA_VERSION,
-            tool: NAME,
+            tool: BRAND,
             version: env!("CARGO_PKG_VERSION"),
             seed: &crawl.seed,
             started: &crawl.started,
@@ -664,12 +662,13 @@ mod tests {
         }
     }
 
-    /// The name of the program comes from `Cargo.toml`, and only from there.
+    /// The name of the program comes from `BRAND` and `NAME`, and only from
+    /// there.
     #[test]
     fn the_name_is_not_written_in_the_assets() {
         for &lang in Lang::ALL {
             for piece in [PAGE, CSS, SCRIPT, words(lang)] {
-                assert!(!piece.to_lowercase().contains(NAME));
+                assert!(!piece.to_lowercase().contains(crate::NAME));
             }
         }
     }

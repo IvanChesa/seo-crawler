@@ -21,7 +21,7 @@ En una rama, con un pull request:
 3. `CHANGELOG.md`: lo que hay en «Unreleased» pasa a una sección
    `## [0.2.0] - AAAA-MM-DD`. Esa sección será el texto de la versión en
    GitHub. Al final del archivo, su enlace:
-   `[0.2.0]: https://github.com/IvanChesa/seo-crawler/releases/tag/v0.2.0`.
+   `[0.2.0]: https://github.com/IvanChesa/crawlroad/releases/tag/v0.2.0`.
 4. `cargo publish --dry-run` termina sin errores.
 
 Como cambia `Cargo.toml`, la CI del pull request compila también los cinco
@@ -69,9 +69,9 @@ Si algo falla antes del paso 5, no se crea nada.
 
 ## 5. Comprobarla
 
-En https://github.com/IvanChesa/seo-crawler/releases: están los seis archivos
+En https://github.com/IvanChesa/crawlroad/releases: están los seis archivos
 y el texto es el del `CHANGELOG.md`. Descargar el de Windows y ejecutar
-`.\seo-crawler.exe --version`.
+`.\crawlroad.exe --version`.
 
 ## 6. Publicar en crates.io
 

@@ -5,16 +5,13 @@ use regex::Regex;
 use serde::Serialize;
 use url::Url;
 
-use crate::NAME;
+use crate::{NAME, REPOSITORY};
 
 /// Token matched against `User-agent:` lines in robots.txt.
-pub const ROBOTS_AGENT: &str = "seo-crawler";
+pub const ROBOTS_AGENT: &str = NAME;
 
 pub fn default_user_agent() -> String {
-    format!(
-        "seo-crawler/{} (+https://github.com/IvanChesa/seo-crawler)",
-        env!("CARGO_PKG_VERSION")
-    )
+    format!("{NAME}/{} (+{REPOSITORY})", env!("CARGO_PKG_VERSION"))
 }
 
 #[derive(Debug, Clone)]
@@ -239,12 +236,27 @@ mod tests {
         Settings::new(cfg).command(&cfg.seed)
     }
 
+    /// Site owners write this name in their robots.txt and look for it in
+    /// their logs.
+    #[test]
+    fn it_says_who_it_is() {
+        assert_eq!(ROBOTS_AGENT, "crawlroad");
+        assert_eq!(
+            default_user_agent(),
+            concat!(
+                "crawlroad/",
+                env!("CARGO_PKG_VERSION"),
+                " (+https://github.com/IvanChesa/crawlroad)"
+            )
+        );
+    }
+
     #[test]
     fn command_only_names_what_was_changed() {
         let mut cfg = config("https://example.com");
         assert_eq!(
             command(&cfg),
-            "seo-crawler https://example.com/ --output report"
+            "crawlroad https://example.com/ --output report"
         );
         cfg.concurrency = 2;
         cfg.delay = Duration::from_millis(500);
@@ -260,11 +272,11 @@ mod tests {
         cfg.exclude = vec![Regex::new(r"\?sort=").unwrap(), Regex::new("it's").unwrap()];
         assert_eq!(
             command(&cfg),
-            r"seo-crawler https://example.com/ --concurrency 2 --delay 500 --max-pages 50 --max-depth 3 --timeout 5 --user-agent 'My bot/1.0' --ignore-robots --no-sitemap --check-external --include-subdomains --include /blog/ --exclude '\?sort=' --exclude 'it'\''s' --output report"
+            r"crawlroad https://example.com/ --concurrency 2 --delay 500 --max-pages 50 --max-depth 3 --timeout 5 --user-agent 'My bot/1.0' --ignore-robots --no-sitemap --check-external --include-subdomains --include /blog/ --exclude '\?sort=' --exclude 'it'\''s' --output report"
         );
         assert_eq!(
             command(&config("https://example.com/?a=1&b=2")),
-            "seo-crawler 'https://example.com/?a=1&b=2' --output report"
+            "crawlroad 'https://example.com/?a=1&b=2' --output report"
         );
     }
 

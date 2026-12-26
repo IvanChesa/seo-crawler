@@ -1,5 +1,5 @@
 //! What each rule means, why it matters and how to fix it: the texts behind
-//! `seo-crawler explain` and the reports.
+//! `crawlroad explain` and the reports.
 //!
 //! There is one table per language, one file each. To add a language: a file
 //! with its table, a variant in [`Lang`] and its entry in [`Lang::ALL`]. The
